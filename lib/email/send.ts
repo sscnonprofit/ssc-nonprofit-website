@@ -103,6 +103,7 @@ export type BatchMessage = {
   subject: string
   html: string
   text?: string
+  replyTo?: string
   headers?: Record<string, string>
 }
 
@@ -162,7 +163,7 @@ export async function sendEmailBatch(input: { kind: string; messages: BatchMessa
             subject: m.subject,
             html: m.html,
             text: m.text,
-            reply_to: replyToAddress(),
+            reply_to: m.replyTo || replyToAddress(),
             headers: m.headers,
           })),
         ),

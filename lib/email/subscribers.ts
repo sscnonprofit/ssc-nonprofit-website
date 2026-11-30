@@ -1,12 +1,13 @@
 import "server-only"
 
 import { createHmac, timingSafeEqual } from "node:crypto"
-import { and, count, desc, eq, inArray, isNull, max, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 
 import { readStore } from "@/lib/calendars/service"
 import { db } from "@/lib/db"
-import { calendarSubscriptions, contactMessages, emailLog } from "@/lib/db/schema"
+import { calendarSubscriptions, contactMessages } from "@/lib/db/schema"
 
+import { DEFAULT_AUDIENCE, resolveRecipients } from "./announcement"
 import { siteUrl } from "./config"
 
 /**
@@ -91,33 +92,17 @@ export async function listSubscribers(): Promise<SubscriberRow[]> {
   return [...rows, ...seen.values()].sort((a, b) => b.subscribedAt.localeCompare(a.subscribedAt))
 }
 
-/** Audience ids: "all", "newsletter", "calendars", or "calendar:<id>". */
-export function resolveAudience(rows: SubscriberRow[], audience: string): string[] {
-  const active = rows.filter((row) => row.status === "active")
-  const picked =
-    audience === "all"
-      ? active
-      : audience === "newsletter"
-        ? active.filter((row) => row.source === "newsletter")
-        : audience === "calendars"
-          ? active.filter((row) => row.source === "calendar")
-          : audience.startsWith("calendar:")
-            ? active.filter((row) => row.source === "calendar" && row.calendarId === audience.slice("calendar:".length))
-            : []
-  return Array.from(new Set(picked.map((row) => row.email)))
-}
-
+/** The lists an admin can target, with live counts of active, unique recipients. */
 export function audienceOptions(rows: SubscriberRow[]): AudienceOption[] {
+  const count = (list: string) => resolveRecipients(rows, { ...DEFAULT_AUDIENCE, lists: [list] }).length
   const options: AudienceOption[] = [
-    { id: "all", label: "Everyone subscribed", count: resolveAudience(rows, "all").length },
-    { id: "newsletter", label: "Newsletter signups", count: resolveAudience(rows, "newsletter").length },
-    { id: "calendars", label: "All calendar subscribers", count: resolveAudience(rows, "calendars").length },
+    { id: "all", label: "Everyone subscribed", count: count("all") },
+    { id: "newsletter", label: "Newsletter signups", count: count("newsletter") },
+    { id: "calendars", label: "All calendar subscribers", count: count("calendars") },
   ]
   const calendars = new Map<string, string>()
   for (const row of rows) if (row.source === "calendar" && row.calendarId) calendars.set(row.calendarId, row.list)
-  for (const [id, name] of calendars) {
-    options.push({ id: `calendar:${id}`, label: `Calendar: ${name}`, count: resolveAudience(rows, `calendar:${id}`).length })
-  }
+  for (const [id, name] of calendars) options.push({ id: `calendar:${id}`, label: `Calendar: ${name}`, count: count(`calendar:${id}`) })
   return options
 }
 
@@ -163,32 +148,4 @@ export async function unsubscribeEverywhere(email: string) {
       .returning({ id: contactMessages.id }),
   ])
   return calendars.length + newsletters.length > 0
-}
-
-/* ------------------------------ Send history ------------------------------ */
-
-export const ANNOUNCEMENT_KIND = "announcement"
-export const ANNOUNCEMENT_TEST_KIND = "announcement-test"
-
-export type AnnouncementHistory = { subject: string; sent: number; failed: number; lastSentAt: string }
-
-export async function recentAnnouncements(limit = 8): Promise<AnnouncementHistory[]> {
-  const rows = await db
-    .select({
-      subject: emailLog.subject,
-      sent: count(sql`case when ${emailLog.status} = 'sent' then 1 end`),
-      failed: count(sql`case when ${emailLog.status} <> 'sent' then 1 end`),
-      lastSentAt: max(emailLog.createdAt),
-    })
-    .from(emailLog)
-    .where(eq(emailLog.kind, ANNOUNCEMENT_KIND))
-    .groupBy(emailLog.subject)
-    .orderBy(desc(max(emailLog.createdAt)))
-    .limit(limit)
-  return rows.map((row) => ({
-    subject: row.subject,
-    sent: Number(row.sent),
-    failed: Number(row.failed),
-    lastSentAt: row.lastSentAt ? new Date(row.lastSentAt).toISOString() : "",
-  }))
 }

@@ -136,7 +136,7 @@ export function AdminShell({ userName, userEmail, role, newApplications = 0, new
   const fullBleed = pathname === "/admin/design" || pathname.startsWith("/admin/design/")
 
   const navLinks = (
-    <nav aria-label="Admin" className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
+    <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {navGroups.map((group) => (
         <div key={group.label} className="flex flex-col gap-1">
           <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">

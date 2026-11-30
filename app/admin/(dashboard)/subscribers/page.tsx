@@ -2,9 +2,11 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { SubscribersPanel } from "@/components/admin/subscribers/subscribers-panel"
+import { facilityToday } from "@/lib/calendars/model"
 import { getSessionUser } from "@/lib/cms/auth-helpers"
+import { isInterrupted, listCampaigns } from "@/lib/email/campaigns"
 import { isEmailConfigured } from "@/lib/email/config"
-import { audienceOptions, listSubscribers, recentAnnouncements } from "@/lib/email/subscribers"
+import { audienceOptions, listSubscribers } from "@/lib/email/subscribers"
 
 export const metadata: Metadata = { title: "Email subscribers" }
 export const dynamic = "force-dynamic"
@@ -15,22 +17,24 @@ export default async function SubscribersAdminPage() {
   const user = await getSessionUser()
   if (!user || user.role !== "admin") redirect("/admin")
 
-  const [subscribers, history] = await Promise.all([listSubscribers(), recentAnnouncements()])
+  const [subscribers, campaigns] = await Promise.all([listSubscribers(), listCampaigns()])
+  const now = Date.now()
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-serif text-2xl font-semibold text-foreground">Email subscribers</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Calendar and newsletter signups from the public site, and announcements sent to them.
+          Write, test, schedule and send emails to people who signed up on the website, and see how each send went.
         </p>
       </div>
       <SubscribersPanel
         subscribers={subscribers}
         audiences={audienceOptions(subscribers)}
-        history={history}
+        campaigns={campaigns.map((campaign) => ({ ...campaign, interrupted: isInterrupted(campaign, now) }))}
         adminEmail={user.email}
         emailConfigured={isEmailConfigured()}
+        today={facilityToday()}
       />
     </div>
   )

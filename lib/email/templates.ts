@@ -1,3 +1,4 @@
+import { markdownToEmailHtml, markdownToText, type AnnouncementContent, type EmailPalette } from "./announcement"
 import { siteUrl } from "./config"
 
 const WINE = "#6b1e3a"
@@ -316,39 +317,37 @@ export function testEmail(input: { sentBy: string }): Rendered {
 
 /* ------------------------------ Announcements ------------------------------ */
 
-function linkify(escaped: string) {
-  return escaped.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (url) => `<a href="${url}" style="color:${WINE};">${url}</a>`)
+const LINE_BREAK = String.fromCharCode(10)
+const PARAGRAPH_BREAK = LINE_BREAK + LINE_BREAK
+
+const ANNOUNCEMENT_PALETTE: EmailPalette = { link: WINE, muted: MUTED, rule: GOLD, heading: WINE }
+
+function absoluteAsset(url: string) {
+  const value = url.trim()
+  return value.startsWith("/") ? `${siteUrl()}${value}` : value
 }
 
-/** Turns the plain text an admin typed into email-safe HTML paragraphs. */
-export function announcementBodyHtml(message: string) {
-  return message
-    .replace(/\r\n/g, "\n")
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block) => p(linkify(esc(block)).replace(/\n/g, "<br>")))
-    .join("")
-}
-
-export function announcementEmail(input: {
-  subject: string
-  heading?: string
-  message: string
-  cta?: { label: string; url: string }
-  unsubscribeUrl: string
-}): Rendered {
-  const heading = input.heading?.trim() || input.subject
-  const firstLine = input.message.trim().split("\n")[0] ?? ""
+/**
+ * A subscriber announcement. `content` should already be personalized for
+ * the recipient; the message is the composer's light markdown.
+ */
+export function announcementEmail(content: AnnouncementContent, unsubscribeUrl: string): Rendered {
+  const subject = content.subject.trim()
+  const heading = content.heading.trim() || subject
+  const cta = content.buttonLabel.trim() && content.buttonUrl.trim() ? { label: content.buttonLabel.trim(), url: esc(content.buttonUrl.trim()) } : undefined
+  const image = content.imageUrl.trim()
+    ? `<img src="${esc(absoluteAsset(content.imageUrl))}" alt="${esc(content.imageAlt.trim())}" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:10px;margin:0 0 22px;">`
+    : ""
+  const textBody = markdownToText(content.message)
   return {
-    subject: input.subject,
-    text: `${heading}\n\n${input.message.trim()}${input.cta ? `\n\n${input.cta.label}: ${input.cta.url}` : ""}\n\nUnsubscribe: ${input.unsubscribeUrl}`,
+    subject,
+    text: [heading, textBody, cta ? `${content.buttonLabel.trim()}: ${content.buttonUrl.trim()}` : "", `Unsubscribe: ${unsubscribeUrl}`].filter(Boolean).join(PARAGRAPH_BREAK),
     html: layout({
-      preheader: firstLine.slice(0, 140),
+      preheader: (content.preheader.trim() || textBody.split(LINE_BREAK)[0] || "").slice(0, 160),
       heading,
-      body: announcementBodyHtml(input.message),
-      cta: input.cta ? { label: input.cta.label, url: esc(input.cta.url) } : undefined,
-      footer: `You are receiving this because you subscribed to updates from Sheboygan Senior Community. <a href="${input.unsubscribeUrl}" style="color:${MUTED};">Unsubscribe from all SSC emails</a>`,
+      body: image + markdownToEmailHtml(content.message, ANNOUNCEMENT_PALETTE),
+      cta,
+      footer: `You are receiving this because you subscribed to updates from Sheboygan Senior Community. <a href="${esc(unsubscribeUrl)}" style="color:${MUTED};">Unsubscribe from all SSC emails</a>`,
     }),
   }
 }

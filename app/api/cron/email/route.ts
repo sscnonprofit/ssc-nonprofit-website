@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { runScheduledCampaigns } from "@/lib/email/campaigns"
 import { runDigestJob } from "@/lib/email/digest"
 import { runReminderJob } from "@/lib/email/events"
 
@@ -13,6 +14,10 @@ export async function GET(request: Request) {
     : process.env.NODE_ENV !== "production"
   if (!authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const [digests, reminders] = await Promise.all([runDigestJob(), runReminderJob()])
-  return NextResponse.json({ digests, reminders })
+  const [digests, reminders, announcements] = await Promise.all([
+    runDigestJob(),
+    runReminderJob(),
+    runScheduledCampaigns().catch((error) => ({ error: error instanceof Error ? error.message : "Failed" })),
+  ])
+  return NextResponse.json({ digests, reminders, announcements })
 }

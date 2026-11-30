@@ -260,6 +260,8 @@ export const RESERVED_SLUGS = new Set([
   "pillars",
   "services",
   "section-templates",
+  "donate",
+  "email-campaigns",
   "artists-gallery",
   "accepted-insurance",
   "cafe-menu",

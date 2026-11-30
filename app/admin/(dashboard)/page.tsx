@@ -21,6 +21,19 @@ import { contactMessages, pageRevisions } from "@/lib/db/schema"
 
 export const metadata: Metadata = { title: "Dashboard | SSC Content Manager", description: "Manage SSC website content, monitor SEO content health, and review pending work.", robots: { index: false, follow: false } }
 
+// Public pages that aren't CMS registry docs or builder pages: they're edited in
+// a dedicated admin screen, or their text is built into the site code. Listed so
+// the page directory accounts for every page on the site. (Subscriber-only
+// /email-preferences is intentionally left out.)
+const otherSitePages: Pick<DirectoryEntry, "slug" | "title" | "description" | "href" | "routes" | "kind">[] = [
+  { slug: "cafe-menu", title: "Café Menu", description: "Café hours, menu sections, prices, and photos.", href: "/admin/cafe-menu", routes: ["/cafe-menu"], kind: "tool" },
+  { slug: "calendars", title: "Calendars", description: "Monthly activity calendars built in the calendar builder.", href: "/admin/calendars", routes: ["/calendars"], kind: "tool" },
+  { slug: "exhibitions", title: "Exhibitions", description: "Artists gallery exhibitions and their artwork pages.", href: "/admin/exhibitions", routes: ["/artists-gallery/exhibitions"], kind: "tool" },
+  { slug: "contact", title: "Contact", description: "Contact form page. Phone, address, hours, and staff contacts come from Site Settings.", href: "/admin/pages/site", routes: ["/contact"], kind: "code" },
+  { slug: "leave-a-legacy", title: "Leave a Legacy", description: "Legacy giving guide. The giving options are built-in text; the philanthropy contact and online giving link come from Site Settings.", href: "/admin/pages/site", routes: ["/leave-a-legacy"], kind: "code" },
+  { slug: "accepted-insurance", title: "Accepted Insurance", description: "Accepted insurance plans list. This text is built into the site and can't be edited in the CMS yet.", href: null, routes: ["/accepted-insurance"], kind: "code" },
+]
+
 export default async function AdminPagesDashboard() {
   const user = await requirePermission("view_content")
   const [rows, builderPages, recent, overview, messages] = await Promise.all([
@@ -38,7 +51,7 @@ export default async function AdminPagesDashboard() {
   const partnerDraft = getPartnerSection(pillarRow?.draftContent ?? pillarRow?.content ?? pillarsFallback)
   const hasPartnerDraft = !partnerSectionsEqual(partnerDraft, partnerLive)
   const drafts = rows.filter((row) => row.draftContent || row.status === "draft")
-  const pageCount = cmsRegistry.filter((doc) => doc.group === "page").length + builderPages.length
+  const pageCount = cmsRegistry.filter((doc) => doc.group === "page").length + builderPages.length + otherSitePages.length
   const newMessages = Number(messages[0]?.value ?? 0)
   const reviewCount = newMessages + overview.jobs.newApplications + overview.exhibitions.newSubmissions
   const entries: DirectoryEntry[] = [
@@ -51,6 +64,10 @@ export default async function AdminPagesDashboard() {
     ...cmsRegistry.map((doc) => {
       const row = bySlug.get(doc.slug)
       return { key: `cms-${doc.slug}`, slug: doc.slug, title: doc.label, description: doc.description, href: `/admin/pages/${doc.slug}`, routes: doc.routes, kind: doc.group, hasDraft: Boolean(row?.draftContent) || row?.status === "draft", live: true, updatedAt: row?.updatedAt.toISOString() ?? null }
+    }),
+    ...otherSitePages.map((page) => {
+      const row = bySlug.get(page.slug)
+      return { key: `other-${page.slug}`, ...page, hasDraft: Boolean(row?.draftContent), live: true, updatedAt: row?.updatedAt.toISOString() ?? null }
     }),
   ]
   const shortcuts = [

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ExternalLinkIcon, FileTextIcon, LayoutTemplateIcon, SearchIcon, SettingsIcon } from "lucide-react"
+import { Code2Icon, ExternalLinkIcon, FileTextIcon, LayoutTemplateIcon, SearchIcon, SettingsIcon, WrenchIcon } from "lucide-react"
 import { RebuildButton } from "@/components/admin/builder/rebuild-button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -11,8 +11,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 
 export type DirectoryEntry = {
-  key: string; slug: string; title: string; description: string; href: string; routes: string[]
-  kind: "page" | "settings" | "builder"; hasDraft: boolean; live: boolean; updatedAt: string | null
+  // "tool": edited in a dedicated admin screen (café menu, calendars, …).
+  // "code": text is built into the site code; href is null when nothing on it is editable.
+  key: string; slug: string; title: string; description: string; href: string | null; routes: string[]
+  kind: "page" | "settings" | "builder" | "tool" | "code"; hasDraft: boolean; live: boolean; updatedAt: string | null
 }
 
 export function PageDirectory({ entries, canEdit }: { entries: DirectoryEntry[]; canEdit: boolean }) {
@@ -30,16 +32,17 @@ export function PageDirectory({ entries, canEdit }: { entries: DirectoryEntry[];
       {!filtered.length && <Alert><SearchIcon /><AlertTitle>No matching content</AlertTitle><AlertDescription>Try another search or turn off the unpublished filter.</AlertDescription></Alert>}
       <ul className="flex flex-col divide-y divide-border">
         {filtered.map((entry) => {
-          const Icon = entry.kind === "builder" ? LayoutTemplateIcon : entry.kind === "settings" ? SettingsIcon : FileTextIcon
+          const Icon = entry.kind === "builder" ? LayoutTemplateIcon : entry.kind === "settings" ? SettingsIcon : entry.kind === "tool" ? WrenchIcon : entry.kind === "code" ? Code2Icon : FileTextIcon
+          const actionLabel = entry.kind === "builder" ? "Open builder" : entry.kind === "tool" ? "Open editor" : entry.kind === "code" ? "Edit details" : "Edit content"
           return <li key={entry.key} className="py-4 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-5" /></span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2"><Link href={entry.href} className="text-sm font-semibold underline-offset-4 hover:underline">{entry.title}</Link><Badge variant={entry.hasDraft ? "secondary" : "outline"}>{entry.hasDraft ? entry.live ? "Unpublished changes" : "Draft" : "Live"}</Badge>{entry.kind === "builder" && <Badge variant="outline">Builder</Badge>}</div>
+                <div className="flex flex-wrap items-center gap-2">{entry.href ? <Link href={entry.href} className="text-sm font-semibold underline-offset-4 hover:underline">{entry.title}</Link> : <span className="text-sm font-semibold">{entry.title}</span>}<Badge variant={entry.hasDraft ? "secondary" : "outline"}>{entry.hasDraft ? entry.live ? "Unpublished changes" : "Draft" : "Live"}</Badge>{entry.kind === "builder" && <Badge variant="outline">Builder</Badge>}{entry.kind === "code" && <Badge variant="outline">Built-in text</Badge>}</div>
                 <p className="text-pretty text-sm leading-6 text-muted-foreground">{entry.description}</p>
                 {entry.updatedAt && <p className="text-sm text-muted-foreground">Updated {new Date(entry.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })}</p>}
               </div>
-              <Link href={entry.href} className={buttonVariants({ variant: "outline", size: "sm" })}>{canEdit ? entry.kind === "builder" ? "Open builder" : "Edit content" : "View content"}</Link>
+              {entry.href && <Link href={entry.href} className={buttonVariants({ variant: "outline", size: "sm" })}>{canEdit ? actionLabel : "View content"}</Link>}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 sm:ml-13">
               {entry.live && entry.routes.map((route) => <Link key={route} href={route} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}><ExternalLinkIcon data-icon="inline-start" />{entry.routes.length > 1 ? route : "View live"}</Link>)}

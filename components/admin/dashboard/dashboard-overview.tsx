@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowUpRightIcon, CalendarDaysIcon, GalleryHorizontalIcon, HandshakeIcon, LayersIcon } from "lucide-react"
+import { ArrowUpRightIcon, CalendarDaysIcon, FrameIcon, HandshakeIcon, LayersIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import type { FeatureOverview } from "@/lib/admin/overview"
 
@@ -9,7 +9,7 @@ export function DashboardOverview({ overview, partnerCount, pageCount, drafts }:
   const cards = [
     { title: "Site pages", value: pageCount, detail: `${drafts} content drafts`, href: "#page-directory", icon: LayersIcon },
     { title: "Upcoming events", value: overview.events.upcoming, detail: `${overview.events.drafts} drafts · ${overview.events.waitlisted} waitlisted`, href: "/admin/events", icon: CalendarDaysIcon },
-    { title: "Gallery albums", value: overview.gallery.published, detail: `${overview.gallery.drafts} drafts`, href: "/admin/gallery", icon: GalleryHorizontalIcon },
+    { title: "Live exhibitions", value: overview.exhibitions.live, detail: `${overview.exhibitions.drafts} drafts · ${overview.exhibitions.newSubmissions} new submissions`, href: "/admin/exhibitions", icon: FrameIcon },
     { title: "Community partners", value: partnerCount, detail: "Visible on Community Outreach", href: "/admin/partners", icon: HandshakeIcon },
   ]
   return <section aria-label="Website overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

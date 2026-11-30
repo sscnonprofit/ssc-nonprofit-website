@@ -33,6 +33,7 @@ export function ImageField({
   const [isUploading, setIsUploading] = useState(false)
   const [pendingSrc, setPendingSrc] = useState<string | null>(null)
   const [pendingType, setPendingType] = useState("image/jpeg")
+  const [pendingName, setPendingName] = useState("")
   const [cropOpen, setCropOpen] = useState(false)
 
   function handleFiles(files: FileList | null) {
@@ -51,6 +52,7 @@ export function ImageField({
     reader.onload = () => {
       setPendingSrc(reader.result as string)
       setPendingType(outputType(file.type))
+      setPendingName(file.name)
       setCropOpen(true)
     }
     reader.onerror = () => toast.error("Could not read this file")
@@ -62,6 +64,7 @@ export function ImageField({
     try {
       const formData = new FormData()
       formData.append("file", blob, `image.${blob.type.split("/")[1] || "jpg"}`)
+      if (pendingName) formData.append("name", pendingName)
       const res = await fetch("/api/admin/upload", { method: "POST", body: formData })
       if (!res.ok) {
         const data = await res.json().catch(() => null)

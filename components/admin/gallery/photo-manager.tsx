@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { uploadImage } from "@/lib/cms/upload-image"
 import { cn } from "@/lib/utils"
 
 type Photo = { id: number; url: string; alt: string; caption: string }
@@ -158,14 +159,11 @@ export function PhotoManager({
     setUploading(list.length)
     const uploaded: { url: string; alt: string }[] = []
     for (const file of list) {
-      const body = new FormData()
-      body.append("file", file)
-      const res = await fetch("/api/admin/upload", { method: "POST", body })
-      const json = await res.json().catch(() => ({}))
-      if (res.ok && json.url) {
-        uploaded.push({ url: json.url, alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") })
-      } else {
-        toast.error(`${file.name}: ${json.error ?? "Upload failed"}`)
+      try {
+        const url = await uploadImage(file)
+        uploaded.push({ url, alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") })
+      } catch (error) {
+        toast.error(`${file.name}: ${error instanceof Error ? error.message : "Upload failed"}`)
       }
       setUploading((count) => count - 1)
     }

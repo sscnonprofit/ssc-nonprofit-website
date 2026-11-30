@@ -41,6 +41,9 @@ function parseContent(raw: string): Record<string, unknown> {
 function revalidateDoc(slug: string) {
   const doc = getCmsDoc(slug)
   doc?.routes.forEach((route) => revalidatePath(route))
+  // Site Settings has no routes of its own but feeds the header/footer on
+  // every page plus /contact and /leave-a-legacy, so refresh the whole site.
+  if (slug === "site") revalidatePath("/", "layout")
   revalidatePath("/admin")
   revalidatePath("/admin/pages")
   revalidatePath(`/admin/pages/${slug}`)

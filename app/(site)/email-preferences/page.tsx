@@ -28,7 +28,14 @@ export default async function EmailPreferencesPage({ searchParams }: { searchPar
   return (
     <main className="mx-auto max-w-2xl px-6 py-16 sm:py-24">
       <h1 className="text-balance font-display text-3xl font-semibold sm:text-4xl">Email preferences</h1>
-      {!subscription ? (
+      {status === "unsubscribed-all" ? (
+        <div className="mt-6 grid gap-4">
+          <p className="rounded-xl border border-emerald-600/30 bg-emerald-50 p-4 text-emerald-900" role="status">
+            You&apos;ve been unsubscribed from all Sheboygan Senior Community emails.
+          </p>
+          <p className="leading-relaxed text-muted-foreground">Changed your mind? You can sign up again any time from our website.</p>
+        </div>
+      ) : !subscription ? (
         <div className="mt-6 grid gap-4">
           <p className="leading-relaxed text-muted-foreground">This link is no longer valid. You can sign up again from our events page.</p>
           <Link href="/upcoming-events" className="w-fit font-semibold text-primary underline underline-offset-4">

@@ -1,0 +1,49 @@
+{
+  "seo": {
+    "title": "Donate",
+    "description": "As a 501(c)(3) nonprofit, Sheboygan Senior Community relies on donors and community partners. Give by check, stock, or online."
+  },
+  "hero": {
+    "eyebrow": "Opportunities To Support Our Mission",
+    "title": "Donations & Legacy Giving",
+    "body": "A gift of care. A legacy of compassion.",
+    "image": "/images/Sheboygan-Senior-Community_Shape-the-Future_Interview_1.jpg",
+    "imageAlt": "An SSC resident in conversation"
+  },
+  "intro": {
+    "paragraphs": [
+      "For generations, Sheboygan Senior Community has been committed to providing compassionate care, dignity, and a true sense of home for older adults in our community.",
+      "As a 501(c)(3) nonprofit organization, we rely on the generosity of donors, families, and community partners to help enhance the lives of those we serve. Your support helps fund resident programs, facility improvements, specialized services, and future initiatives that enrich the lives of our residents and strengthen our community.",
+      "Through donations and legacy gifts, you can help ensure that older adults continue to receive the high-quality care, support, and respect they deserve for generations to come."
+    ]
+  },
+  "quote": {
+    "text": "A gift of care. A legacy of compassion."
+  },
+  "waysToGive": {
+    "eyebrow": "Ways to give",
+    "title": "How to Give",
+    "intro": "Every gift, no matter the size, helps enhance resident programs, services, and opportunities that make Sheboygan Senior Community a special place to call home.",
+    "checks": {
+      "title": "Checks",
+      "body": "Checks made payable to “Sheboygan Senior Community” can be mailed to:",
+      "attention": "Attention: Sue Black",
+      "buttonLabel": "Download Form"
+    },
+    "stock": {
+      "title": "Gifts of stock",
+      "body": "Gifts of stock or other appreciated assets can be made by contacting our philanthropy team.",
+      "buttonLabel": "Call Now"
+    },
+    "online": {
+      "title": "Online Gift",
+      "body": "To make a gift online, visit our secure online donation page.",
+      "buttonLabel": "Donate Now"
+    }
+  },
+  "questions": {
+    "show": true,
+    "title": "Questions about giving?",
+    "body": "Please contact Sue Black, Director of Philanthropy, and she will walk you through the options."
+  }
+}

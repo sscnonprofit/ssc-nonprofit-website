@@ -313,3 +313,42 @@ export function testEmail(input: { sentBy: string }): Rendered {
     }),
   }
 }
+
+/* ------------------------------ Announcements ------------------------------ */
+
+function linkify(escaped: string) {
+  return escaped.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (url) => `<a href="${url}" style="color:${WINE};">${url}</a>`)
+}
+
+/** Turns the plain text an admin typed into email-safe HTML paragraphs. */
+export function announcementBodyHtml(message: string) {
+  return message
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => p(linkify(esc(block)).replace(/\n/g, "<br>")))
+    .join("")
+}
+
+export function announcementEmail(input: {
+  subject: string
+  heading?: string
+  message: string
+  cta?: { label: string; url: string }
+  unsubscribeUrl: string
+}): Rendered {
+  const heading = input.heading?.trim() || input.subject
+  const firstLine = input.message.trim().split("\n")[0] ?? ""
+  return {
+    subject: input.subject,
+    text: `${heading}\n\n${input.message.trim()}${input.cta ? `\n\n${input.cta.label}: ${input.cta.url}` : ""}\n\nUnsubscribe: ${input.unsubscribeUrl}`,
+    html: layout({
+      preheader: firstLine.slice(0, 140),
+      heading,
+      body: announcementBodyHtml(input.message),
+      cta: input.cta ? { label: input.cta.label, url: esc(input.cta.url) } : undefined,
+      footer: `You are receiving this because you subscribed to updates from Sheboygan Senior Community. <a href="${input.unsubscribeUrl}" style="color:${MUTED};">Unsubscribe from all SSC emails</a>`,
+    }),
+  }
+}

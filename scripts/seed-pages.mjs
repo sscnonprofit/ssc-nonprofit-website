@@ -21,6 +21,7 @@ const docs = [
   { slug: "gallery", label: "Artists Gallery", file: "gallery.json" },
   { slug: "pillars", label: "Pillars", file: "pillars.json" },
   { slug: "services", label: "Services", file: "services.json" },
+  { slug: "donate", label: "Donate", file: "donate.json" },
 ]
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })

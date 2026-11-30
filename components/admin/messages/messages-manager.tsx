@@ -101,8 +101,8 @@ export function MessagesManager({ messages, canDelete }: { messages: AdminMessag
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-base font-semibold text-foreground">{m.name || m.email}</h2>
                     <Badge variant={m.status === "new" ? "default" : "secondary"}>{m.status === "new" ? "New" : "Handled"}</Badge>
-                    <Badge variant="outline">{m.kind === "newsletter" ? "Newsletter" : "Contact"}</Badge>
-                    {m.topic && m.kind !== "newsletter" ? <Badge variant="outline">{m.topic}</Badge> : null}
+                    <Badge variant="outline">{m.kind === "newsletter" ? "Newsletter" : m.kind === "newsletter-unsubscribed" ? "Newsletter (unsubscribed)" : "Contact"}</Badge>
+                    {m.topic && !m.kind.startsWith("newsletter") ? <Badge variant="outline">{m.topic}</Badge> : null}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{formatDate(m.createdAt)}</p>
                 </div>

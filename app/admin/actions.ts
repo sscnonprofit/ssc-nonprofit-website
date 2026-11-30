@@ -9,6 +9,7 @@ import { getSessionUser, requireAdmin, requireEditor } from "@/lib/cms/auth-help
 import { getCmsDoc } from "@/lib/cms/registry"
 import { validateLeadershipContent } from "@/lib/cms/leadership"
 import { getLeadershipDefaults } from "@/lib/cms/leadership-content"
+import { getBundledDefaults } from "@/lib/cms/defaults"
 
 /**
  * Server Actions have their thrown error messages redacted in production
@@ -94,14 +95,13 @@ export async function publishPageAction(slug: string): Promise<ActionResult> {
       // no row yet. Publishing in that state should publish those defaults
       // as the live version rather than failing with "not found" for a page
       // the admin can plainly see and is trying to publish.
-      if (slug !== "leadership") throw new Error("Page not found. Save a draft first, then publish.")
-
       const doc = getCmsDoc(slug)
-      const defaults = await getLeadershipDefaults()
-      validateLeadershipContent(defaults)
+      const defaults = slug === "leadership" ? await getLeadershipDefaults() : getBundledDefaults(slug)
+      if (!doc || defaults === undefined) throw new Error("Page not found. Save a draft first, then publish.")
+      if (slug === "leadership") validateLeadershipContent(defaults)
       await db.insert(pages).values({
         slug,
-        title: doc?.label ?? "Leadership",
+        title: doc.label,
         content: defaults,
         draftContent: null,
         status: "published",

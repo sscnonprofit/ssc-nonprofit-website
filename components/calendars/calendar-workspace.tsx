@@ -33,6 +33,7 @@ import {
 import { CalendarView, EventDetails } from "./calendar-view";
 import { EventEditor, selectClass } from "./event-editor";
 import { CalendarSettings } from "./calendar-settings";
+import { CalendarGuide } from "./calendar-guide";
 import {
   blankEvent,
   CATEGORIES,
@@ -526,44 +527,16 @@ export function CalendarWorkspace({
             : undefined
         }
       />
-      <details className="rounded-xl border border-border p-4">
-        <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold">
-          Location guide & calendar subscriptions
-        </summary>
-        <dl className="grid gap-3 py-4 sm:grid-cols-2">
-          {doc.locations
-            .filter((l) =>
-              calendars.some(
-                (c) =>
-                  (calendarId === "all" || c.id === calendarId) &&
-                  c.locationIds.includes(l.id),
-              ),
-            )
-            .map((l) => (
-              <div key={l.id}>
-                <dt className="text-base font-semibold">{l.code}</dt>
-                <dd className="text-base text-muted-foreground">{l.name}</dd>
-              </div>
-            ))}
-        </dl>
-        <div className="flex flex-col gap-2">
-          {calendars
-            .filter((c) => c.visibility === "public")
-            .map((c) => (
-              <a
-                key={c.id}
-                className="min-h-11 py-2 text-base font-medium underline underline-offset-4"
-                href={`/api/calendars/ics?calendar=${c.id}`}
-              >
-                Subscribe to {c.name} (.ics)
-              </a>
-            ))}
-        </div>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Copy a subscription link into your calendar app to receive published
-          updates. All times are local to Sheboygan (America/Chicago).
-        </p>
-      </details>
+      <CalendarGuide
+        locations={doc.locations.filter((l) =>
+          calendars.some(
+            (c) =>
+              (calendarId === "all" || c.id === calendarId) &&
+              c.locationIds.includes(l.id),
+          ),
+        )}
+        calendars={calendars.filter((c) => c.visibility === "public")}
+      />
       {selected &&
         (admin &&
         (workspace?.role === "admin" ||

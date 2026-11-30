@@ -16,6 +16,7 @@ import {
   MailIcon,
   MenuIcon,
   PaletteIcon,
+  SendIcon,
   SearchCheckIcon,
   UsersIcon,
   UserCircleIcon,
@@ -111,6 +112,7 @@ export function AdminShell({ userName, userEmail, role, newApplications = 0, new
         { href: "/admin/partners", label: "Partners", icon: HandshakeIcon },
         { href: "/admin/applications", label: "Applications", icon: InboxIcon, badge: newApplications },
         { href: "/admin/messages", label: "Messages", icon: MailIcon, badge: newMessages },
+        ...(role === "admin" ? [{ href: "/admin/subscribers", label: "Email Subscribers", icon: SendIcon }] : []),
       ],
     },
     {

@@ -132,7 +132,7 @@ export async function sendAnnouncementAction(
       messages: recipients.map((email) => render(email)),
       idempotencyPrefix: safeId ? `announcement-${safeId}` : undefined,
     })
-    revalidatePath("/admin/calendars")
+    revalidatePath("/admin/subscribers")
     return { ok: true, sent: result.sent, failed: result.failed.length, failedEmails: result.failed.map((item) => item.email).slice(0, 20) }
   } catch (error) {
     return fail(error, "Couldn't send the announcement.")
@@ -145,7 +145,7 @@ export async function unsubscribeSubscriberAction(email: string): Promise<Result
     await requireAdmin()
     const changed = await unsubscribeEverywhere(String(email ?? ""))
     if (!changed) throw new Error("That address is already unsubscribed.")
-    revalidatePath("/admin/calendars")
+    revalidatePath("/admin/subscribers")
     return { ok: true }
   } catch (error) {
     return fail(error, "Couldn't unsubscribe that address.")

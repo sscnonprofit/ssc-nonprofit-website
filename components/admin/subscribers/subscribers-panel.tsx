@@ -146,7 +146,7 @@ export function SubscribersPanel({
   }
 
   return (
-    <div className="flex flex-col gap-6" id="subscribers">
+    <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

@@ -271,6 +271,7 @@ export const RESERVED_SLUGS = new Set([
   "contact",
   "donate",
   "employment",
+  "end-of-life",
   "environment",
   "our-company",
   "short-term-rehab",

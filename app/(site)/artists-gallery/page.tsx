@@ -322,6 +322,7 @@ export default async function ArtistsGalleryPage() {
       <CtaBand
         title="Questions about submitting?"
         body="Melissa is happy to talk through your piece, the theme, or drop-off logistics."
+        primary={{ label: "CONTACT US", href: "/contact" }}
       />
     </>
   )

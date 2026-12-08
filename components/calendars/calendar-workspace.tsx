@@ -11,16 +11,19 @@ import {
   Settings,
   History,
   CalendarDays,
-  Upload,
+  ListPlus,
   Copy,
   RefreshCw,
   Eraser,
+  FileUp,
+  StickyNote,
+  Send,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import {
@@ -34,12 +37,12 @@ import { CalendarView, EventDetails } from "./calendar-view";
 import { EventEditor, selectClass } from "./event-editor";
 import { CalendarSettings } from "./calendar-settings";
 import { CalendarGuide } from "./calendar-guide";
+import { ImportDialog } from "./import-dialog";
+import { NotesDialog } from "./notes-dialog";
 import {
   blankEvent,
   CATEGORIES,
   facilityToday,
-  forCalendar,
-  isDate,
   monthKey,
   monthLabel,
   notesFor,
@@ -95,12 +98,13 @@ export function CalendarWorkspace({
     [panel, setPanel] = useState("");
   const [error, setError] = useState("");
   const calendar = calendars.find((c) => c.id === calendarId);
-  const canEdit =
-    !!workspace &&
-    !!calendar &&
-    (workspace.role === "admin" ||
-      (workspace.role === "editor" &&
-        calendar.editorIds.includes(workspace.userId)));
+  const editable = calendars.filter(
+    (c) =>
+      !!workspace &&
+      (workspace.role === "admin" ||
+        (workspace.role === "editor" && c.editorIds.includes(workspace.userId))),
+  );
+  const canEdit = !!calendar && editable.includes(calendar);
   const all = occurrences(doc, month);
   const events = all.filter(
     (e) =>
@@ -122,6 +126,10 @@ export function CalendarWorkspace({
   const issues = calendar ? warnings(all, calendarId) : [];
   const state = doc.months[monthKey(calendarId, month)];
   const monthCount = all.filter((e) => e.calendarIds.includes(calendarId)).length;
+  const monthNotes = doc.notes.filter(
+    (n) => n.date.startsWith(month) && n.calendarIds.includes(calendarId),
+  ).length;
+  const hasSchedule = doc.series.some((s) => s.calendarIds.includes(calendarId));
   async function run(action: Omit<CalendarAction, "version">) {
     if (!workspace || pending) return false;
     setPending(true);
@@ -289,6 +297,16 @@ export function CalendarWorkspace({
               Add activity
             </Button>
           )}
+          {editable.length > 0 && (
+            <Button
+              variant={canEdit ? "outline" : "default"}
+              className="min-h-11"
+              onClick={() => setPanel("import")}
+            >
+              <FileUp data-icon="inline-start" />
+              Import PDF
+            </Button>
+          )}
           <Button
             variant="outline"
             className="min-h-11"
@@ -355,22 +373,53 @@ export function CalendarWorkspace({
             ))}
         </div>
         {canEdit && (
-          <details className="rounded-lg border border-border p-3">
-            <summary className="min-h-11 cursor-pointer py-2 text-base font-medium">
-              Monthly workflow
-            </summary>
-            <div className="flex flex-wrap gap-2 pt-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{calendar!.name}:</span>
+              <Badge variant={state?.status === "published" ? "default" : "outline"}>
+                {state?.status === "published" ? "Published" : "Not published"}
+              </Badge>
+              <span className="text-muted-foreground">
+                {monthCount} {monthCount === 1 ? "activity" : "activities"} · {monthNotes} day {monthNotes === 1 ? "note" : "notes"}
+                {hasSchedule ? ` · recurring schedule ${state?.generated ? "on" : "not generated"}` : ""}
+              </span>
+            </div>
+            {monthCount === 0 && (
+              <p className="text-base leading-relaxed text-muted-foreground">
+                This month is empty. Import the PDF you made the calendar in
+                {hasSchedule ? ", generate the recurring schedule," : ""} or copy last month to get started.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant={monthCount === 0 ? "default" : "outline"}
+                className="min-h-11"
+                onClick={() => setPanel("import")}
+              >
+                <FileUp data-icon="inline-start" />
+                Import PDF
+              </Button>
               <Button
                 variant="outline"
                 className="min-h-11"
-                disabled={pending}
-                onClick={() =>
-                  run({ action: "month", ...base, data: { generate: true } })
-                }
+                onClick={() => setPanel("list")}
               >
-                <RefreshCw data-icon="inline-start" />
-                Generate month
+                <ListPlus data-icon="inline-start" />
+                Paste a list
               </Button>
+              {hasSchedule && (
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={pending}
+                  onClick={() =>
+                    run({ action: "month", ...base, data: { generate: true } })
+                  }
+                >
+                  <RefreshCw data-icon="inline-start" />
+                  {state?.generated ? "Regenerate schedule" : "Generate schedule"}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="min-h-11"
@@ -390,52 +439,20 @@ export function CalendarWorkspace({
               <Button
                 variant="outline"
                 className="min-h-11"
-                onClick={() => setPanel("bulk")}
-              >
-                <Upload data-icon="inline-start" />
-                Bulk add
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11"
                 onClick={() => setPanel("note")}
               >
-                Day note / banner
-              </Button>
-              <Button
-                variant="destructive"
-                className="min-h-11"
-                disabled={pending || !monthCount}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      [
-                        `Clear all ${monthCount} ${monthCount === 1 ? "activity" : "activities"} from ${calendar!.name} for ${monthLabel(month)}?`,
-                        "One-off activities are removed and the recurring schedule is hidden until you click Generate month. Day notes and banners are kept.",
-                        state?.status === "published"
-                          ? "The published calendar stays live until you publish again."
-                          : "",
-                        "An admin can undo this from History.",
-                      ]
-                        .filter(Boolean)
-                        .join("\n\n"),
-                    )
-                  )
-                    run({ action: "clearMonth", ...base });
-                }}
-              >
-                <Eraser data-icon="inline-start" />
-                Clear month
+                <StickyNote data-icon="inline-start" />
+                Day notes{monthNotes ? ` (${monthNotes})` : ""}
               </Button>
               {workspace?.role === "admin" && (
                 <>
                   <Button
                     className="min-h-11"
-                    disabled={pending}
+                    disabled={pending || !monthCount}
                     onClick={() => {
                       if (
                         window.confirm(
-                          "Publish this month’s current draft to residents?",
+                          `Publish ${calendar!.name} for ${monthLabel(month)} to residents?`,
                         )
                       )
                         run({
@@ -445,7 +462,8 @@ export function CalendarWorkspace({
                         });
                     }}
                   >
-                    Publish month
+                    <Send data-icon="inline-start" />
+                    {state?.status === "published" ? "Publish changes" : "Publish month"}
                   </Button>
                   {state?.status === "published" && (
                     <Button
@@ -465,28 +483,51 @@ export function CalendarWorkspace({
                           });
                       }}
                     >
+                      <EyeOff data-icon="inline-start" />
                       Unpublish
                     </Button>
                   )}
+                  <Button
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => setPanel("history")}
+                  >
+                    <History data-icon="inline-start" />
+                    History & undo
+                  </Button>
                 </>
               )}
-              {workspace?.role === "admin" && (
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => setPanel("history")}
-                >
-                  <History data-icon="inline-start" />
-                  History & restore
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                className="min-h-11 text-destructive hover:text-destructive"
+                disabled={pending || !monthCount}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      [
+                        `Clear all ${monthCount} ${monthCount === 1 ? "activity" : "activities"} from ${calendar!.name} for ${monthLabel(month)}?`,
+                        "One-off activities are removed and the recurring schedule is hidden until you generate it again. Day notes are kept.",
+                        state?.status === "published"
+                          ? "The published calendar stays live until you publish again."
+                          : "",
+                        "An admin can undo this from History.",
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n"),
+                    )
+                  )
+                    run({ action: "clearMonth", ...base });
+                }}
+              >
+                <Eraser data-icon="inline-start" />
+                Clear month
+              </Button>
             </div>
-            <p className="pt-3 text-sm leading-relaxed text-muted-foreground">
-              Generate is safe to repeat. Draft edits never change the published
-              snapshot. Drag activities between days on desktop, or edit their
-              date on mobile.
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Changes are saved as a draft{state?.status === "published" ? "; residents keep seeing the published version until you publish again" : ""}.
+              Drag activities between days on desktop, or edit their date on mobile.
             </p>
-          </details>
+          </div>
         )}
         {admin && issues.length > 0 && (
           <details className="rounded-lg border border-border bg-muted/40 p-3">
@@ -575,26 +616,38 @@ export function CalendarWorkspace({
           onClose={() => setPanel("")}
         />
       )}
-      {panel === "bulk" && (
-        <BulkDialog
+      {(panel === "import" || panel === "list") && workspace && (
+        <ImportDialog
+          document={doc}
+          calendars={editable}
           calendarId={calendarId}
           month={month}
+          source={panel === "list" ? "list" : "pdf"}
           pending={pending}
           onClose={() => setPanel("")}
-          onConfirm={async (values) => {
-            if (await run({ action: "bulk", data: values })) setPanel("");
+          onImport={async (targetCalendar, targetMonth, payload) => {
+            const ok = await run({
+              action: "importMonth",
+              calendarId: targetCalendar,
+              month: targetMonth,
+              data: payload,
+            });
+            if (ok) {
+              setCalendarId(targetCalendar);
+              setMonth(targetMonth);
+            }
+            return ok;
           }}
         />
       )}
-      {panel === "note" && (
-        <NoteDialog
+      {panel === "note" && calendar && (
+        <NotesDialog
+          document={doc}
+          calendar={calendar}
           month={month}
           pending={pending}
+          run={run}
           onClose={() => setPanel("")}
-          onSave={async (value) => {
-            if (await run({ action: "note", ...base, data: value }))
-              setPanel("");
-          }}
         />
       )}
       {panel === "print" && (
@@ -657,174 +710,6 @@ export function CalendarWorkspace({
   );
 }
 
-function BulkDialog({
-  calendarId,
-  month,
-  pending,
-  onClose,
-  onConfirm,
-}: {
-  calendarId: string;
-  month: string;
-  pending: boolean;
-  onClose: () => void;
-  onConfirm: (events: CalendarEvent[]) => void;
-}) {
-  const [text, setText] = useState("");
-  const [preview, setPreview] = useState<CalendarEvent[] | null>(null);
-  const [error, setError] = useState("");
-  return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl [&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11">
-        <DialogHeader>
-          <DialogTitle>Bulk add activities</DialogTitle>
-          <DialogDescription>
-            One event per line: YYYY-MM-DD | HH:MM | Title. Nothing is created
-            until you confirm the preview.
-          </DialogDescription>
-        </DialogHeader>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="bulk-events">Paste your list</FieldLabel>
-            <Textarea
-              id="bulk-events"
-              className="min-h-40 text-base"
-              placeholder={`${month}-01 | 19:00 | Football game`}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setPreview(null);
-              }}
-            />
-          </Field>
-        </FieldGroup>
-        {error && <p role="alert">{error}</p>}
-        <Button
-          className="min-h-11"
-          variant="outline"
-          onClick={() => {
-            try {
-              const lines = text.split("\n").filter((l) => l.trim());
-              if (!lines.length || lines.length > 200)
-                throw new Error("Paste 1–200 lines.");
-              const values = lines.map((line, i) => {
-                const parts = line.split("|").map((v) => v.trim());
-                if (
-                  parts.length !== 3 ||
-                  !isDate(parts[0]) ||
-                  !/^([01]\d|2[0-3]):[0-5]\d$/.test(parts[1]) ||
-                  !parts[2]
-                )
-                  throw new Error(
-                    `Check date, time and title on line ${i + 1}`,
-                  );
-                return {
-                  ...blankEvent(parts[0], calendarId),
-                  time: parts[1],
-                  title: parts[2],
-                };
-              });
-              setPreview(values);
-              setError("");
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
-        >
-          Preview import
-        </Button>
-        {preview && (
-          <>
-            <ul className="flex flex-col gap-2 text-base">
-              {preview.map((e, i) => (
-                <li key={i}>
-                  {e.date} · {e.time} · {e.title}
-                </li>
-              ))}
-            </ul>
-            <Button
-              className="min-h-11"
-              disabled={pending}
-              onClick={() => onConfirm(preview)}
-            >
-              Confirm {preview.length} activities
-            </Button>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-function NoteDialog({
-  month,
-  pending,
-  onClose,
-  onSave,
-}: {
-  month: string;
-  pending: boolean;
-  onClose: () => void;
-  onSave: (v: { date: string; text: string; banner: boolean }) => void;
-}) {
-  const [date, setDate] = useState(`${month}-01`),
-    [text, setText] = useState(""),
-    [banner, setBanner] = useState(false);
-  return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="[&_[data-slot=dialog-close]]:min-h-11 [&_[data-slot=dialog-close]]:min-w-11">
-        <DialogHeader>
-          <DialogTitle>Add a day note</DialogTitle>
-          <DialogDescription>
-            Shown at the bottom of a day, or as a banner.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSave({ date, text, banner });
-          }}
-        >
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="note-date">Date</FieldLabel>
-              <Input
-                id="note-date"
-                type="date"
-                className="min-h-11 text-base"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="note-text">Note</FieldLabel>
-              <Textarea
-                id="note-text"
-                className="text-base"
-                required
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </Field>
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                className="size-5"
-                checked={banner}
-                onChange={(e) => setBanner(e.target.checked)}
-              />
-              Display as a banner
-            </label>
-          </FieldGroup>
-          <Button className="min-h-11" disabled={pending}>
-            Save note
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 function PrintDialog({
   document: doc,
   calendarId,

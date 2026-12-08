@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // pdf.js reads calendar PDFs for import; load it from node_modules instead of bundling it.
+  serverExternalPackages: ["pdfjs-dist"],
   typescript: {
     ignoreBuildErrors: true,
   },

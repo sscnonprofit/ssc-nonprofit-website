@@ -28,6 +28,7 @@ import {
   validateSeries,
 } from "./validation";
 import { publicDocument, assertEdit } from "./access";
+import { applyImport, type ImportMonthInput } from "./import-apply";
 export { publicDocument, assertEdit } from "./access";
 
 const WORKSPACE = "ssc-activity-calendars";
@@ -374,6 +375,40 @@ export async function mutateWorkspace(input: CalendarAction) {
         })),
       );
       summary = `Imported ${values.length} events after preview`;
+      break;
+    }
+    case "importMonth": {
+      needMonth();
+      assertEdit(actor, doc, [id]);
+      summary = applyImport(doc, id, month, (input.data || {}) as ImportMonthInput);
+      break;
+    }
+    case "deleteNote":
+    case "updateNote": {
+      const cal = needMonth();
+      assertEdit(actor, doc, [id]);
+      const noteId = text(input.id, 150);
+      const note = doc.notes.find((n) => n.id === noteId && n.calendarIds.includes(id));
+      if (!note) throw new CalendarInputError("Day note not found; reload the month");
+      // A note shared with other calendars is split so only this calendar changes.
+      const others = note.calendarIds.filter((c) => c !== id);
+      if (input.action === "deleteNote") {
+        if (others.length) note.calendarIds = others;
+        else doc.notes = doc.notes.filter((n) => n !== note);
+        summary = `Removed day note on ${note.date} from ${cal.name}`;
+      } else {
+        const n = (input.data || {}) as { date?: unknown; text?: unknown; banner?: unknown };
+        const date = typeof n.date === "string" ? n.date : "";
+        const value = text(n.text, 300);
+        if (!isDate(date) || !date.startsWith(month) || !value)
+          throw new CalendarInputError("Choose a date in this month and enter the note");
+        const updated = { ...note, date, text: value, banner: !!n.banner };
+        if (others.length) {
+          note.calendarIds = others;
+          doc.notes.push({ ...updated, id: crypto.randomUUID(), calendarIds: [id] });
+        } else Object.assign(note, updated);
+        summary = `Edited day note on ${date}`;
+      }
       break;
     }
     case "note": {

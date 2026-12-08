@@ -52,6 +52,7 @@ function pageHref(slug: string, content: unknown) {
   if (slug === "cafe-menu") return "/admin/cafe-menu"
   if (slug === "theme") return "/admin/design"
   if (slug === "email-campaigns") return "/admin/subscribers"
+  if (slug === "message-filters") return "/admin/messages"
   if (getCmsDoc(slug)) return `/admin/pages/${slug}`
   if (isBuilderDoc(content)) return `/admin/builder/${slug}`
   return "/admin"

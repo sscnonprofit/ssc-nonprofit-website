@@ -7,6 +7,8 @@ import { contactMessages } from "@/lib/db/schema"
 import { staffInbox } from "@/lib/email/config"
 import { sendEmail } from "@/lib/email/send"
 import { inquiryReceivedEmail, newsletterWelcomeEmail } from "@/lib/email/templates"
+import { getMessageFilters } from "@/lib/messages/filter-store"
+import { classifyMessage } from "@/lib/messages/filters"
 
 export type FormState = {
   status: "idle" | "success" | "error"
@@ -43,7 +45,8 @@ async function sendMail({ subject, html, replyTo }: { subject: string; html: str
 
 /** Persists a submission so it is never lost when email is unavailable. */
 async function saveMessage(input: {
-  kind: "contact" | "newsletter"
+  kind: "contact" | "newsletter" | "newsletter-spam"
+  status?: "new" | "spam"
   name: string
   email: string
   phone: string
@@ -86,6 +89,12 @@ export async function submitContactForm(_prev: FormState, formData: FormData): P
 
   if (Object.keys(fieldErrors).length > 0) {
     return { status: "error", message: "Please check the highlighted fields.", fieldErrors, values }
+  }
+
+  // Spam filter: keep a copy in the admin Spam folder, but don't alert staff or reply to the sender.
+  if (classifyMessage({ name, email, topic, message }, await getMessageFilters())) {
+    await saveMessage({ kind: "contact", status: "spam", name, email, phone, topic, message })
+    return { status: "success", message: "Thank you. We've received your message and someone from our team will be in touch shortly." }
   }
 
   const saved = await saveMessage({ kind: "contact", name, email, phone, topic, message })
@@ -134,6 +143,12 @@ export async function submitNewsletterForm(_prev: FormState, formData: FormData)
       message: "Please enter a valid email address.",
       fieldErrors: { email: "Please enter a valid email address." },
     }
+  }
+
+  // Spam signups get the "newsletter-spam" kind, which keeps them off every mailing list, and no welcome email.
+  if (classifyMessage({ email }, await getMessageFilters())) {
+    await saveMessage({ kind: "newsletter-spam", status: "spam", name: "", email, phone: "", topic: "Newsletter signup", message: "" })
+    return { status: "success", message: "You're on the list. Thank you for subscribing." }
   }
 
   const saved = await saveMessage({ kind: "newsletter", name: "", email, phone: "", topic: "Newsletter signup", message: "" })

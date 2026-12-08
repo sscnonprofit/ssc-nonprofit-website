@@ -218,6 +218,7 @@ export function CalendarView({
               return (
                 <section
                   key={date}
+                  id={`grid-day-${date}`}
                   className={cn("cal-cell flex min-h-40 min-w-0 flex-col border-b border-r border-border p-1.5", appearance.shadeWeekends && isWeekend(date) && "cal-weekend")}
                   onDragOver={(ev) => onMove && ev.preventDefault()}
                   onDrop={(ev) => {

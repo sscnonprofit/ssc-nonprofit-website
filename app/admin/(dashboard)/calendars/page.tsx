@@ -1,9 +1,22 @@
 import type { Metadata } from "next";
 import { CalendarWorkspace } from "@/components/calendars/calendar-workspace";
+import { isMonth } from "@/lib/calendars/model";
 import { adminWorkspace } from "@/lib/calendars/service";
 
 export const metadata: Metadata = { title: "Calendar" };
 export const dynamic = "force-dynamic";
-export default async function CalendarBuilderPage() {
-  return <CalendarWorkspace initial={await adminWorkspace()} admin />;
+export default async function CalendarBuilderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ calendar?: string | string[]; month?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  return (
+    <CalendarWorkspace
+      initial={await adminWorkspace()}
+      admin
+      initialCalendarId={typeof params.calendar === "string" ? params.calendar : undefined}
+      initialMonth={typeof params.month === "string" && isMonth(params.month) ? params.month : undefined}
+    />
+  );
 }

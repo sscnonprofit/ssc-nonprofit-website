@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import {
@@ -19,6 +19,9 @@ import {
   StickyNote,
   Send,
   EyeOff,
+  CalendarPlus,
+  Mail,
+  MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -45,6 +48,7 @@ import {
   facilityToday,
   monthKey,
   monthLabel,
+  timeLabel,
   notesFor,
   occurrences,
   shiftMonth,
@@ -65,9 +69,15 @@ async function fetcher(url: string) {
 export function CalendarWorkspace({
   initial,
   admin = false,
+  initialCalendarId,
+  initialMonth,
 }: {
   initial: Workspace | CalendarDocument;
   admin?: boolean;
+  /** From ?calendar= in the URL. */
+  initialCalendarId?: string;
+  /** From ?month= in the URL. */
+  initialMonth?: string;
 }) {
   const {
     data,
@@ -83,14 +93,46 @@ export function CalendarWorkspace({
   const calendars = [...doc.calendars]
     .filter((c) => !c.archived)
     .sort((a, b) => a.order - b.order);
-  const [calendarId, setCalendarId] = useState(calendars[0]?.id || "all");
-  const [month, setMonth] = useState(() => {
+  const [calendarId, setCalendarId] = useState(() =>
+    initialCalendarId &&
+    (initialCalendarId === "all" || calendars.some((c) => c.id === initialCalendarId))
+      ? initialCalendarId
+      : calendars[0]?.id || "all",
+  );
+  /** Months that have a calendar (published ones, on the public site), for one calendar or all. */
+  const monthsFor = (id: string) =>
+    [
+      ...new Set(
+        Object.entries(doc.months)
+          .filter(([k, s]) => (id === "all" || k.startsWith(`${id}:`)) && (admin || s.status === "published"))
+          .map(([k]) => k.split(":")[1]),
+      ),
+    ].sort();
+  const pickMonth = (id: string) => {
     const now = facilityToday().slice(0, 7);
-    const months = Object.keys(doc.months)
-      .map((k) => k.split(":")[1])
-      .sort();
-    return months.includes(now) ? now : months.at(-1) || now;
-  });
+    const months = monthsFor(id);
+    return months.includes(now) ? now : months.filter((m) => m <= now).at(-1) || months[0] || now;
+  };
+  const [month, setMonth] = useState(() => initialMonth || pickMonth(calendarId));
+  const availableMonths = monthsFor(calendarId);
+
+  // Keep the address bar in step, so the page can be bookmarked or shared.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("calendar", calendarId);
+    url.searchParams.set("month", month);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, [calendarId, month]);
+  // Links like /calendars?…#day-2026-12-07 jump to that day once the page has rendered.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash.startsWith("day-")) return;
+    const wide = window.matchMedia("(min-width: 1024px)").matches;
+    window.setTimeout(
+      () => document.getElementById(wide ? `grid-${hash}` : hash)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      150,
+    );
+  }, []);
   const [category, setCategory] = useState("all"),
     [large, setLarge] = useState(false),
     [pending, setPending] = useState(false);
@@ -204,25 +246,53 @@ export function CalendarWorkspace({
         className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground"
         aria-label="Calendar controls"
       >
+        {!admin && calendars.length > 0 && (
+          <div role="tablist" aria-label="Choose a calendar" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[...calendars, { id: "all", name: "All calendars", subtitle: "Every community together" }].map((c) => {
+              const on = calendarId === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => {
+                    setCalendarId(c.id);
+                    if (!monthsFor(c.id).includes(month)) setMonth(pickMonth(c.id));
+                  }}
+                  className={cn(
+                    "flex min-h-16 flex-col items-start justify-center rounded-xl border-2 px-4 py-3 text-left transition-colors",
+                    on ? "border-primary bg-primary/5" : "border-border hover:bg-muted",
+                  )}
+                >
+                  <span className="text-lg font-semibold leading-tight">{c.name}</span>
+                  {c.subtitle && <span className="text-sm text-muted-foreground">{c.subtitle}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <Field className="flex-1">
-            <FieldLabel htmlFor="calendar-select">
-              Community calendar
-            </FieldLabel>
-            <select
-              id="calendar-select"
-              className={selectClass}
-              value={calendarId}
-              onChange={(e) => setCalendarId(e.target.value)}
-            >
-              {calendars.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="all">All calendars</option>
-            </select>
-          </Field>
+          {admin && (
+            <Field className="flex-1">
+              <FieldLabel htmlFor="calendar-select">
+                Community calendar
+              </FieldLabel>
+              <select
+                id="calendar-select"
+                className={selectClass}
+                value={calendarId}
+                onChange={(e) => setCalendarId(e.target.value)}
+              >
+                {calendars.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="all">All calendars</option>
+              </select>
+            </Field>
+          )}
           <Field className="md:w-48">
             <FieldLabel htmlFor="category-select">Category</FieldLabel>
             <select
@@ -316,14 +386,32 @@ export function CalendarWorkspace({
             Print / PDF
           </Button>
           {!admin && (
-            <Button
-              variant="outline"
-              className="min-h-11"
-              aria-pressed={large}
-              onClick={() => setLarge((v) => !v)}
-            >
-              {large ? "Standard text" : "Larger text"}
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                aria-pressed={large}
+                onClick={() => setLarge((v) => !v)}
+              >
+                {large ? "Standard text" : "Larger text"}
+              </Button>
+              {calendar && (
+                <a
+                  href={`/api/calendars/ics?calendar=${encodeURIComponent(calendar.id)}`}
+                  className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
+                >
+                  <CalendarPlus data-icon="inline-start" />
+                  Add to my phone
+                </a>
+              )}
+              <Link
+                href="/upcoming-events#subscribe"
+                className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
+              >
+                <Mail data-icon="inline-start" />
+                Email it to me
+              </Link>
+            </>
           )}
           {admin && workspace?.role === "admin" && (
             <Button
@@ -372,6 +460,46 @@ export function CalendarWorkspace({
               </span>
             ))}
         </div>
+        {!admin && availableMonths.length > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Posted months">
+            {availableMonths.map((m) => (
+              <Button
+                key={m}
+                size="sm"
+                variant={m === month ? "default" : "outline"}
+                aria-pressed={m === month}
+                className="min-h-11 rounded-full px-4"
+                onClick={() => setMonth(m)}
+              >
+                {monthLabel(m)}
+              </Button>
+            ))}
+          </div>
+        )}
+        {!admin && !events.length && (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border p-6">
+            <p className="text-lg font-semibold">
+              {availableMonths.includes(month)
+                ? "No activities match this filter."
+                : `The ${monthLabel(month)} calendar hasn’t been posted yet.`}
+            </p>
+            {!availableMonths.includes(month) && availableMonths.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {availableMonths.map((m) => (
+                  <Button key={m} variant="outline" className="min-h-11" onClick={() => setMonth(m)}>
+                    See {monthLabel(m)}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {category !== "all" && (
+              <Button variant="outline" className="min-h-11" onClick={() => setCategory("all")}>
+                Show all activities
+              </Button>
+            )}
+          </div>
+        )}
+        {!admin && <TodayCard document={doc} events={all} calendarId={calendarId} month={month} onEvent={setSelected} />}
         {canEdit && (
           <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -707,6 +835,74 @@ export function CalendarWorkspace({
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Public "what's on today" summary, shown when today falls in the month being viewed. */
+function TodayCard({
+  document: doc,
+  events,
+  calendarId,
+  month,
+  onEvent,
+}: {
+  document: CalendarDocument;
+  events: CalendarEvent[];
+  calendarId: string;
+  month: string;
+  onEvent: (event: CalendarEvent) => void;
+}) {
+  const today = facilityToday();
+  if (!today.startsWith(month)) return null;
+  const list = events
+    .filter((e) => e.date === today && e.title && (calendarId === "all" || e.calendarIds.includes(calendarId)))
+    .sort((a, b) => (a.allDay ? "" : a.time).localeCompare(b.allDay ? "" : b.time));
+  if (!list.length) return null;
+  const now = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const next = list.find((e) => !e.allDay && !e.cancelled && e.time >= now);
+  return (
+    <section aria-labelledby="today-heading" className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="today-heading" className="text-xl font-semibold">
+          Today ·{" "}
+          {new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
+        </h3>
+        {next && (
+          <p className="text-base">
+            Up next: <span className="font-semibold">{timeLabel(next.time)} {next.title}</span>
+          </p>
+        )}
+      </div>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((e) => {
+          const location = doc.locations.find((l) => l.id === e.locationId);
+          const past = !e.allDay && (e.endTime || e.time) < now;
+          return (
+            <li key={e.id}>
+              <button
+                type="button"
+                onClick={() => onEvent(e)}
+                className={cn(
+                  "flex min-h-11 w-full items-start gap-3 rounded-lg bg-card px-3 py-2 text-left hover:bg-muted",
+                  past && "opacity-60",
+                )}
+              >
+                <span className="w-20 shrink-0 font-medium tabular-nums">{e.allDay ? "All day" : timeLabel(e.time)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block leading-snug", e.featured && "font-semibold", e.cancelled && "line-through")}>{e.title}</span>
+                  {location && (
+                    <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <MapPin className="size-3.5" aria-hidden="true" />
+                      {location.name}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -11,6 +11,7 @@ import { SectionHeading } from "@/components/section-heading"
 import { StatCounter } from "@/components/stat-counter"
 import { Testimonials } from "@/components/testimonials"
 import { getContent } from "@/lib/cms/content"
+import { toEmbedUrl } from "@/lib/builder/embed"
 
 export async function generateMetadata(): Promise<Metadata> {
   const home = await getContent("home", homeFallback)
@@ -30,6 +31,11 @@ export default async function HomePage() {
   const heroSentences = home.hero.body.split(/(?<=[.!?])\s+/)
   const heroLead = heroSentences.slice(0, 2).join(" ")
   const heroMore = heroSentences.slice(2).join(" ")
+
+  // A Home doc saved before the video field existed has no `video` key, so
+  // fall back to the bundled copy. Clearing the URL in the admin hides it.
+  const video = home.video ?? homeFallback.video
+  const videoEmbed = video?.url ? toEmbedUrl(video.url) : null
 
   return (
     <>
@@ -144,6 +150,29 @@ export default async function HomePage() {
           {home.pillarsSection.closing}
         </p>
       </section>
+
+      {/* Video */}
+      {videoEmbed && (
+        <section className="mx-auto max-w-7xl px-6 pb-20">
+          <SectionHeading eyebrow={video.eyebrow} title={video.title} intro={video.intro} align="center" />
+          <figure className="mx-auto mt-12 max-w-4xl">
+            <div className="ssc-card overflow-hidden p-0 shadow-2xl shadow-primary/10">
+              <iframe
+                src={videoEmbed}
+                title={video.title || "Sheboygan Senior Community video"}
+                className="block aspect-video w-full"
+                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+            {video.caption && (
+              <figcaption className="mt-4 text-center text-sm text-muted-foreground">{video.caption}</figcaption>
+            )}
+          </figure>
+        </section>
+      )}
 
       {/* Services */}
       <section className="bg-secondary/60 py-20">

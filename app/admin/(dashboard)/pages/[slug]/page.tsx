@@ -28,7 +28,9 @@ export default async function AdminPageEditorRoute({ params }: { params: Promise
         : getBundledDefaults(slug) ?? {}
       : slug === "services"
         ? withMissingServices(savedContent)
-        : savedContent
+        : slug === "home"
+          ? withMissingTopLevel(savedContent, getBundledDefaults("home"))
+          : savedContent
 
   return (
     <PageEditor
@@ -50,7 +52,12 @@ export default async function AdminPageEditorRoute({ params }: { params: Promise
 // is missing from the saved copy; the public page falls back to the bundled
 // entry, so add it here too or editors can't see or edit it.
 function withMissingServices(saved: unknown): unknown {
-  const defaults = getBundledDefaults("services")
+  return withMissingTopLevel(saved, getBundledDefaults("services"))
+}
+
+// Same idea for sections added to a doc after it was first saved (e.g. the
+// Home video): show the bundled section so editors can find and edit it.
+function withMissingTopLevel(saved: unknown, defaults: unknown): unknown {
   if (!isRecord(saved) || !isRecord(defaults)) return saved
   const merged: Record<string, unknown> = { ...saved }
   for (const [key, value] of Object.entries(defaults)) {

@@ -104,7 +104,7 @@ export default async function HomePage() {
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/20">
                   <Award className="size-3.5 text-accent" aria-hidden="true" />
                 </span>
-                U.S. News &amp; World Report &ldquo;Best Nursing Home&rdquo;
+                Voted #1 Nursing Home &ndash; 2026 Best of Sheboygan County
               </li>
             </ul>
           </div>

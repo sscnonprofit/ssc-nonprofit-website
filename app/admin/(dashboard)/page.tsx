@@ -86,10 +86,7 @@ export default async function AdminPagesDashboard() {
         <Link href="/" target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}><ExternalLinkIcon data-icon="inline-start" />View website</Link>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-balance font-serif text-3xl font-semibold tracking-tight">{firstName ? `Welcome back, ${firstName}.` : "Your content dashboard"}</h1>
-          <p className="max-w-xl text-pretty text-sm leading-6 text-muted-foreground">A clear view of your website and the work ahead. Keep your community informed, connected, and up to date.</p>
-        </div>
+        <h1 className="text-balance font-serif text-3xl font-semibold tracking-tight">{firstName ? `Welcome back, ${firstName}.` : "Your content dashboard"}</h1>
         {canEdit && <CreatePageDialog />}
       </div>
       <nav aria-label="Quick actions" className="flex flex-wrap items-center gap-2">

@@ -104,6 +104,14 @@ export const auth = betterAuth({
         defaultValue: false,
         input: false,
       },
+      // The column is NOT NULL with no database default, so Better Auth must
+      // know about it and write "" on sign-up or the insert fails.
+      prefix: {
+        type: "string",
+        required: false,
+        defaultValue: "",
+        input: false,
+      },
     },
   },
   databaseHooks: {
@@ -128,7 +136,7 @@ export const auth = betterAuth({
         // who can draft content but not publish or manage other users.
         before: async (newUser) => {
           const existing = await db.$count(userTable)
-          return { data: { ...newUser, role: existing === 0 ? "admin" : "editor" } }
+          return { data: { ...newUser, prefix: "", role: existing === 0 ? "admin" : "editor" } }
         },
         after: async (createdUser) => {
           const [account] = await db.select({ role: userTable.role }).from(userTable).where(eq(userTable.id, createdUser.id)).limit(1)

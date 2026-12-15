@@ -9,7 +9,7 @@ import { ObjectFields } from "@/components/admin/visual-editor/object-fields"
 import { ArrayField } from "@/components/admin/visual-editor/array-field"
 import { EditorQueryContext } from "@/components/admin/visual-editor/editor-context"
 import { SectionIcon, type SectionKind } from "@/components/admin/visual-editor/section-icon"
-import { countEmptyFields, countFields, humanizeKey, inferFieldKind, valueMatchesQuery } from "@/lib/cms/field-utils"
+import { countEmptyFields, countFields, getArrayItemTemplate, humanizeKey, inferFieldKind, valueMatchesQuery } from "@/lib/cms/field-utils"
 import { cn } from "@/lib/utils"
 
 type Section = {
@@ -322,6 +322,7 @@ export function VisualEditor({
                         embedded
                         label={section.label}
                         items={content[section.key] as unknown[]}
+                        itemTemplate={getArrayItemTemplate(section.key, content[section.key] as unknown[])}
                         onChange={(next) => setKey(section.key as string, next)}
                         depth={1}
                       />

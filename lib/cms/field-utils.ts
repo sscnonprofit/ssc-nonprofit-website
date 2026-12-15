@@ -8,7 +8,10 @@ export type FieldKind =
   | "array-object"
   | "object"
 
-const IMAGE_KEY_PATTERN = /image|photo|avatar|icon|thumbnail|logo|picture|banner|hero.*src|headshot/i
+// `src` is the key gallery items use; without it a newly added (blank) gallery
+// item showed a plain text box instead of the image uploader.
+const IMAGE_KEY_PATTERN = /^src$|image|photo|avatar|icon|thumbnail|logo|picture|banner|hero.*src|headshot/i
+const IMAGE_LIST_KEY_PATTERN = /^(gallery|images|photos|pictures)$/i
 const IMAGE_KEY_EXCLUDE_PATTERN = /alt$|alt[A-Z_-]|caption|credit|description|label|title|name/i
 const LONG_TEXT_KEY_PATTERN = /description|body|content|bio|summary|paragraph|caption|excerpt|message|quote/i
 const IMAGE_VALUE_PATTERN = /\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i
@@ -82,6 +85,17 @@ export function inferFieldKind(key: string, value: unknown): FieldKind {
   }
 
   return "text"
+}
+
+/**
+ * Shape for a new item in a list that is currently empty, where there is no
+ * existing item to copy. Image lists (e.g. a page gallery) get an image + alt
+ * text item so Add still offers an image upload after every image was removed.
+ */
+export function getArrayItemTemplate(key: string, items: unknown[]): Record<string, unknown> | undefined {
+  if (items.length > 0) return undefined
+  if (IMAGE_LIST_KEY_PATTERN.test(key)) return { src: "", alt: "" }
+  return undefined
 }
 
 /** Produces a reasonable empty value for a new array item, cloning the shape of an existing item when possible. */

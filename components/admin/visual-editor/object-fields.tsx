@@ -6,6 +6,7 @@ import { ChevronDownIcon } from "lucide-react"
 import {
   countEmptyFields,
   countFields,
+  getArrayItemTemplate,
   humanizeKey,
   inferFieldKind,
   valueMatchesQuery,
@@ -66,7 +67,15 @@ export function ObjectFields({
         if (kind === "array-primitive" || kind === "array-object") {
           return (
             <div key={key} className="sm:col-span-2">
-              {scope(<ArrayField label={label} items={value as unknown[]} onChange={(next) => setKey(key, next)} depth={depth} />)}
+              {scope(
+                <ArrayField
+                  label={label}
+                  items={value as unknown[]}
+                  itemTemplate={getArrayItemTemplate(key, value as unknown[])}
+                  onChange={(next) => setKey(key, next)}
+                  depth={depth}
+                />
+              )}
             </div>
           )
         }

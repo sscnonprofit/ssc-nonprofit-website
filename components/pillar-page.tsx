@@ -25,6 +25,8 @@ export async function PillarPage({ slug }: { slug: PillarKey }) {
   const partnerSection = slug === "community-outreach" ? getPartnerSection(pillars) : null
   const partners = partnerSection?.partners.filter((partner) => partner.visible) ?? []
   const benefitsCta = "cta" in p.benefits ? p.benefits.cta : undefined
+  // Skip gallery rows an editor added but hasn't uploaded an image for yet.
+  const gallery = (p.gallery ?? []).filter((g) => typeof g?.src === "string" && g.src.trim() !== "")
 
   return (
     <>
@@ -124,14 +126,14 @@ export async function PillarPage({ slug }: { slug: PillarKey }) {
       ) : null}
 
       {/* Gallery */}
-      {p.gallery?.length ? (
+      {gallery.length ? (
         <section className="mx-auto max-w-7xl px-6 py-20 sm:py-24">
           <SectionHeading eyebrow="Gallery" title="Life at SSC" />
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {p.gallery.map((g) => (
-              <li key={g.src} className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-muted shadow-[0_1px_2px_rgba(30,10,16,0.04)]">
+            {gallery.map((g, i) => (
+              <li key={`${g.src}-${i}`} className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-muted shadow-[0_1px_2px_rgba(30,10,16,0.04)]">
                 <Image
-                  src={g.src || "/placeholder.svg"}
+                  src={g.src}
                   alt={g.alt}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

@@ -93,7 +93,7 @@ function LinkRows({ links, onChange, kind }: { links: EChild[]; onChange: (next:
   )
 }
 
-export function NavigationEditor({ initialNav, initialFooter, isAdmin }: { initialNav: NavItem[]; initialFooter: FooterGroup[]; isAdmin: boolean }) {
+export function NavigationEditor({ initialNav, initialFooter, canPublish }: { initialNav: NavItem[]; initialFooter: FooterGroup[]; canPublish: boolean }) {
   const [nav, setNav] = useState<EItem[]>(() => initialNav.map((item) => keyed({ ...item, children: item.children?.map(keyed) })))
   const [footer, setFooter] = useState<EGroup[]>(() => initialFooter.map((group) => keyed({ ...group, links: group.links.map(keyed) })))
   const [message, setMessage] = useState("")
@@ -124,7 +124,7 @@ export function NavigationEditor({ initialNav, initialFooter, isAdmin }: { initi
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-semibold tracking-tight">Navigation</h1><p className="mt-1 text-sm text-muted-foreground">Manage the header menu and footer links used across the public site. Drag the handle or use the arrows to change the order.</p></div>
-        <div className="flex gap-2"><Button variant="outline" onClick={() => save()} disabled={isPending}><Save className="size-4" /> Save draft</Button>{isAdmin && <Button onClick={() => save(true)} disabled={isPending}>Publish</Button>}</div>
+        <div className="flex gap-2"><Button variant="outline" onClick={() => save()} disabled={isPending}><Save className="size-4" /> Save draft</Button>{canPublish && <Button onClick={() => save(true)} disabled={isPending}>Publish</Button>}</div>
       </div>
       {message && <p role="status" className="rounded-md border border-border bg-card px-4 py-3 text-sm">{message}</p>}
 

@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requirePermission } from "@/lib/cms/auth-helpers"
 import { getPageRow } from "@/lib/cms/pages"
 import { db } from "@/lib/db"
 import { pageRevisions, pages } from "@/lib/db/schema"
@@ -69,7 +69,7 @@ async function saveDraft(content: { nav: NavItem[]; footer: FooterGroup[] }, use
 
 export async function saveNavigationDraftAction(input: { nav: unknown; footer: unknown }) {
   try {
-    const user = await requireEditor()
+    const user = await requirePermission("manage_navigation")
     const nav = validateNav(input.nav)
     const footer = validateFooter(input.footer)
     await saveDraft({ nav, footer }, user.id)
@@ -81,7 +81,7 @@ export async function saveNavigationDraftAction(input: { nav: unknown; footer: u
 
 export async function publishNavigationAction() {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("publish_content")
     const row = await getPageRow("site")
     if (!row?.draftContent) return { ok: false as const, error: "There is no navigation draft to publish." }
     await db.update(pages).set({ content: row.draftContent, draftContent: null, status: "published", updatedBy: user.id, updatedAt: new Date() }).where(eq(pages.slug, "site"))
@@ -95,7 +95,7 @@ export async function publishNavigationAction() {
 
 export async function discardNavigationDraftAction() {
   try {
-    await requireEditor()
+    await requirePermission("manage_navigation")
     await db.update(pages).set({ draftContent: null, updatedAt: new Date() }).where(eq(pages.slug, "site"))
     return { ok: true as const }
   } catch (error) {
@@ -105,7 +105,7 @@ export async function discardNavigationDraftAction() {
 
 export async function getNavigationDraftAction() {
   try {
-    await requireEditor()
+    await requirePermission("manage_navigation")
     const row = await getPageRow("site")
     const content = (row?.draftContent ?? row?.content) as { nav?: NavItem[]; footer?: FooterGroup[] } | undefined
     return { ok: true as const, data: { nav: content?.nav ?? [], footer: content?.footer ?? [] } }

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { DesignStudio } from "@/components/admin/design/design-studio"
-import { getSessionUser } from "@/lib/cms/auth-helpers"
+import { getSessionUser, userCan } from "@/lib/cms/auth-helpers"
 import { getThemeState } from "@/lib/cms/theme-store"
 
 export const metadata: Metadata = { title: "Design Studio" }
@@ -18,7 +18,8 @@ export default async function DesignPage() {
       initialTheme={draft ?? published}
       publishedTheme={published}
       hasDraft={draft !== null}
-      isAdmin={user.role === "admin"}
+      canPublish={userCan(user, "publish_content")}
+      canEditCss={userCan(user, "edit_custom_css")}
     />
   )
 }

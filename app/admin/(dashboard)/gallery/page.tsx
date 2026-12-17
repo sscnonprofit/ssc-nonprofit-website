@@ -17,7 +17,7 @@ export default async function AdminGalleryPage() {
           Group photos into albums, choose covers, reorder them and publish when they are ready.
         </p>
       </div>
-      <AlbumsManager albums={albums} role={user?.role ?? "viewer"} />
+      <AlbumsManager albums={albums} permissions={user?.permissions ?? []} />
     </div>
   )
 }

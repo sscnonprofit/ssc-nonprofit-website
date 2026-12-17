@@ -147,8 +147,8 @@ export function CalendarSettings({
               <FieldSet>
                 <FieldLegend>Assigned calendar editors</FieldLegend>
                 <p className="text-sm text-muted-foreground">
-                  Admins always have access. Only users with the editor role can
-                  use these assignments.
+                  People with the &quot;Manage all activity calendars&quot; permission
+                  always have access. Assignments apply to people who can edit content.
                 </p>
                 {workspace.staff.map((s) => (
                   <Check

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 
 import { db } from "@/lib/db"
 import { pageRevisions, pages } from "@/lib/db/schema"
-import { getSessionUser, requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { getSessionUser, requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
 import { getCmsDoc } from "@/lib/cms/registry"
 import { validateLeadershipContent } from "@/lib/cms/leadership"
 import { getLeadershipDefaults } from "@/lib/cms/leadership-content"
@@ -89,7 +89,7 @@ export async function saveDraftAction(
 /** Copies the draft into the live/published column. Admin-only. */
 export async function publishPageAction(slug: string): Promise<ActionResult> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("publish_content")
     const [row] = await db.select().from(pages).where(eq(pages.slug, slug)).limit(1)
 
     if (!row) {

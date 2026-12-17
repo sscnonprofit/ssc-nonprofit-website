@@ -21,7 +21,7 @@ export default async function ExhibitionsAdminPage({ searchParams }: { searchPar
       <ExhibitionsManager
         exhibitions={exhibitions}
         albums={albums}
-        role={user?.role ?? "viewer"}
+        permissions={user?.permissions ?? []}
         initialEditId={Number.isInteger(editId) && editId > 0 ? editId : null}
       />
     </div>

@@ -2,7 +2,7 @@
 
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
 import { CAFE_MENU_PATH, CAFE_MENU_SLUG, DEFAULT_CAFE_MENU, getCafeMenu, menusEqual, validateCafeMenu } from "@/lib/cafe/menu"
 import { db } from "@/lib/db"
 import { pageRevisions, pages } from "@/lib/db/schema"
@@ -16,7 +16,7 @@ type Mode = "draft" | "publish" | "discard"
 export async function updateCafeMenuAction(input: unknown, mode: Mode, expectedVersion: string | null) {
   try {
     if (!["draft", "publish", "discard"].includes(mode)) return { ok: false as const, error: "Unknown menu action." }
-    const user = mode === "publish" ? await requireAdmin() : await requireEditor()
+    const user = mode === "publish" ? await requirePermission("publish_content") : await requireEditor()
     const menu = mode === "discard" ? null : validateCafeMenu(input)
     const result = await db.transaction(async (tx) => {
       let [row] = await tx.select().from(pages).where(eq(pages.slug, CAFE_MENU_SLUG)).for("update")

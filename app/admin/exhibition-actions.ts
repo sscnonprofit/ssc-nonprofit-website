@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { slugify } from "@/lib/builder/schema"
 import { db } from "@/lib/db"
 import { galleryExhibitionAlbums, galleryExhibitions, gallerySubmissions } from "@/lib/db/schema"
@@ -92,7 +92,7 @@ async function replaceAlbums(exhibitionId: number, albumIds: number[]) {
 export async function saveExhibitionAction(input: ExhibitionInput): Promise<Result<{ id: number; slug: string }>> {
   try {
     const user = await requireEditor()
-    const isAdmin = user.role === "admin"
+    const isAdmin = userCan(user, "publish_content")
     const existing = input.id ? await getExhibitionById(input.id) : null
     if (input.id && !existing) return { ok: false, error: "This exhibition no longer exists." }
 
@@ -176,7 +176,7 @@ export async function duplicateExhibitionAction(id: number): Promise<Result<{ id
 
 export async function setExhibitionStatusAction(id: number, status: string): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("publish_content")
     if (!isExhibitionStatus(status)) return { ok: false, error: "Unknown status." }
     const [updated] = await db.update(galleryExhibitions).set({ status, updatedAt: new Date() }).where(eq(galleryExhibitions.id, id)).returning({ slug: galleryExhibitions.slug })
     if (!updated) return { ok: false, error: "This exhibition no longer exists." }
@@ -216,7 +216,7 @@ export async function deleteExhibitionAction(id: number): Promise<Result> {
     const user = await requireEditor()
     const existing = await getExhibitionById(id)
     if (!existing) return { ok: false, error: "This exhibition no longer exists." }
-    if (user.role !== "admin" && existing.status !== "draft") return { ok: false, error: "Only an admin can delete a published exhibition." }
+    if (!userCan(user, "publish_content") && existing.status !== "draft") return { ok: false, error: "You need permission to publish before you can delete a published exhibition." }
     await db.delete(galleryExhibitionAlbums).where(eq(galleryExhibitionAlbums.exhibitionId, id))
     await db.delete(gallerySubmissions).where(eq(gallerySubmissions.exhibitionId, id))
     await db.delete(galleryExhibitions).where(eq(galleryExhibitions.id, id))
@@ -275,7 +275,7 @@ export async function updateSubmissionStatusAction(id: number, status: string, r
 
 export async function deleteSubmissionAction(id: number): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("delete_submissions")
     await db.delete(gallerySubmissions).where(eq(gallerySubmissions.id, id))
     revalidatePath("/admin/exhibitions")
     return { ok: true }

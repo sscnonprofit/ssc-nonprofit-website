@@ -2,7 +2,7 @@ import { del } from "@vercel/blob"
 import { type NextRequest, NextResponse } from "next/server"
 
 import { listAllMedia, MEDIA_PREFIX, mediaUsage } from "@/lib/admin/media"
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
 
 export const dynamic = "force-dynamic"
 
@@ -43,9 +43,9 @@ function blobPathname(url: string) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    await requireAdmin()
+    await requirePermission("delete_media")
   } catch {
-    return NextResponse.json({ error: "Only admins can delete media" }, { status: 403 })
+    return NextResponse.json({ error: "You do not have permission to delete media" }, { status: 403 })
   }
   const body = (await request.json().catch(() => ({}))) as { url?: unknown; urls?: unknown; force?: unknown }
   const raw = Array.isArray(body.urls) ? body.urls : [body.url]

@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -247,17 +248,17 @@ function ApplicantDetail({
 export function ApplicationsInbox({
   applications,
   jobs,
-  role,
+  permissions,
   initialJobId,
 }: {
   applications: InboxApplication[]
   jobs: { id: number; title: string }[]
-  role: string
+  permissions: Permission[]
   initialJobId: number | null
 }) {
   const router = useRouter()
-  const canEdit = role === "admin" || role === "editor"
-  const isAdmin = role === "admin"
+  const canEdit = can(permissions, "edit_content")
+  const isAdmin = can(permissions, "delete_submissions")
 
   const [status, setStatus] = useState("all")
   const [jobId, setJobId] = useState<number | null>(initialJobId)

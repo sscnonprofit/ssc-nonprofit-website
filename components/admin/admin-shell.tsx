@@ -25,6 +25,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
 import { authClient } from "@/lib/auth-client"
+import { can, type Permission } from "@/lib/cms/roles"
 import { AdminThemeQuickToggle, AdminThemeSelector } from "@/components/admin/admin-theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -45,6 +46,7 @@ type AdminShellProps = {
   userName: string
   userEmail: string
   role: string
+  permissions: Permission[]
   newApplications?: number
   newMessages?: number
   children: React.ReactNode
@@ -86,7 +88,7 @@ function BrandMark() {
   )
 }
 
-export function AdminShell({ userName, userEmail, role, newApplications = 0, newMessages = 0, children }: AdminShellProps) {
+export function AdminShell({ userName, userEmail, role, permissions, newApplications = 0, newMessages = 0, children }: AdminShellProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -110,7 +112,7 @@ export function AdminShell({ userName, userEmail, role, newApplications = 0, new
         { href: "/admin/partners", label: "Partners", icon: HandshakeIcon },
         { href: "/admin/applications", label: "Applications", icon: InboxIcon, badge: newApplications },
         { href: "/admin/messages", label: "Messages", icon: MailIcon, badge: newMessages },
-        ...(role === "admin" ? [{ href: "/admin/subscribers", label: "Email Subscribers", icon: SendIcon }] : []),
+        ...(can(permissions, "manage_subscribers") ? [{ href: "/admin/subscribers", label: "Email Subscribers", icon: SendIcon }] : []),
       ],
     },
     {
@@ -125,7 +127,7 @@ export function AdminShell({ userName, userEmail, role, newApplications = 0, new
         { href: "/admin/navigation", label: "Navigation", icon: MenuIcon },
       ],
     },
-    ...(role === "admin"
+    ...(can(permissions, "manage_users")
       ? [{ label: "Team", items: [{ href: "/admin/users", label: "Users", icon: UsersIcon }] }]
       : []),
   ]

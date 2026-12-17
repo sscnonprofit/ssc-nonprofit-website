@@ -3,7 +3,7 @@
 import { eq, inArray, ne, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requirePermission } from "@/lib/cms/auth-helpers"
 import { db } from "@/lib/db"
 import { contactMessages } from "@/lib/db/schema"
 import { getMessageFilters, updateMessageFilters } from "@/lib/messages/filter-store"
@@ -53,7 +53,7 @@ export async function setMessageStatusAction(id: number, status: string): Promis
 
 export async function bulkSetMessageStatusAction(ids: number[], status: string): Promise<Result> {
   try {
-    await requireEditor()
+    await requirePermission("manage_messages")
     const valid = validIds(ids)
     if (!valid || !STATUSES.includes(status as Status)) return { ok: false, error: "Invalid request." }
     await applyStatus(valid, status as Status)
@@ -70,7 +70,7 @@ export async function deleteMessageAction(id: number): Promise<Result> {
 
 export async function bulkDeleteMessagesAction(ids: number[]): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("delete_messages")
     const valid = validIds(ids)
     if (!valid) return { ok: false, error: "Invalid request." }
     await db.delete(contactMessages).where(inArray(contactMessages.id, valid))
@@ -83,7 +83,7 @@ export async function bulkDeleteMessagesAction(ids: number[]): Promise<Result> {
 
 export async function emptySpamAction(): Promise<CountResult> {
   try {
-    await requireAdmin()
+    await requirePermission("delete_messages")
     const deleted = await db.delete(contactMessages).where(eq(contactMessages.status, "spam")).returning({ id: contactMessages.id })
     refresh()
     return { ok: true, count: deleted.length }
@@ -96,7 +96,7 @@ export type MessageEdit = { name: string; email: string; phone: string; topic: s
 
 export async function updateMessageAction(id: number, input: MessageEdit): Promise<Result> {
   try {
-    await requireEditor()
+    await requirePermission("manage_messages")
     if (!Number.isInteger(id) || !input || typeof input !== "object") return { ok: false, error: "Invalid request." }
     const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "")
     const values = {
@@ -117,7 +117,7 @@ export async function updateMessageAction(id: number, input: MessageEdit): Promi
 
 export async function saveMessageFiltersAction(input: MessageFilters): Promise<{ ok: true; filters: MessageFilters } | { ok: false; error: string }> {
   try {
-    const user = await requireEditor()
+    const user = await requirePermission("manage_messages")
     const filters = await updateMessageFilters(user.id, () => sanitizeFilters(input))
     refresh()
     return { ok: true, filters }
@@ -132,7 +132,7 @@ export async function saveMessageFiltersAction(input: MessageFilters): Promise<{
  */
 export async function blockSendersAction(ids: number[], scope: "email" | "domain"): Promise<CountResult> {
   try {
-    const user = await requireEditor()
+    const user = await requirePermission("manage_messages")
     const valid = validIds(ids)
     if (!valid || (scope !== "email" && scope !== "domain")) return { ok: false, error: "Invalid request." }
 
@@ -156,7 +156,7 @@ export async function blockSendersAction(ids: number[], scope: "email" | "domain
 /** Runs the current filters over existing messages and moves matches into Spam. */
 export async function scanMessagesAction(includeHandled: boolean): Promise<CountResult> {
   try {
-    await requireEditor()
+    await requirePermission("manage_messages")
     const filters = await getMessageFilters()
     const count = await moveMatchesToSpam(filters, { includeHandled: Boolean(includeHandled) })
     refresh()

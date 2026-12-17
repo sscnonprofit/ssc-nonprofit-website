@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 
 import { db } from "@/lib/db"
 import { pageRevisions, pages } from "@/lib/db/schema"
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
 import { getPageRow } from "@/lib/cms/pages"
 import { getCmsDoc } from "@/lib/cms/registry"
 import { templateToBuilderDoc } from "@/lib/builder/convert"
@@ -63,7 +63,7 @@ export async function saveBuilderDraftAction(slug: string, input: unknown, optio
 }
 
 export async function publishBuilderPageAction(slug: string, input?: unknown): Promise<Result> {
-  const user = await requireAdmin()
+  const user = await requirePermission("publish_content")
   const row = await loadBuilderRow(slug)
   const doc = sanitizeDoc(input ?? row.draftContent ?? row.content)
   await db
@@ -76,7 +76,7 @@ export async function publishBuilderPageAction(slug: string, input?: unknown): P
 }
 
 export async function unpublishBuilderPageAction(slug: string): Promise<Result> {
-  const user = await requireAdmin()
+  const user = await requirePermission("publish_content")
   const row = await loadBuilderRow(slug)
   await db
     .update(pages)
@@ -99,7 +99,7 @@ export async function duplicateBuilderPageAction(slug: string): Promise<Result<{
 }
 
 export async function deleteBuilderPageAction(slug: string): Promise<Result> {
-  await requireAdmin()
+  await requirePermission("publish_content")
   await loadBuilderRow(slug)
   await db.delete(pageRevisions).where(eq(pageRevisions.pageSlug, slug))
   await db.delete(pages).where(eq(pages.slug, slug))

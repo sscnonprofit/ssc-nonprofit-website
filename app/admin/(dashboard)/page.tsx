@@ -11,11 +11,10 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getFeatureOverview } from "@/lib/admin/overview"
 import { listBuilderPages } from "@/lib/builder/pages"
-import { requirePermission } from "@/lib/cms/auth-helpers"
+import { requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { listPageRows } from "@/lib/cms/pages"
 import { getPartnerSection, partnerSectionsEqual } from "@/lib/cms/partners"
 import { cmsRegistry } from "@/lib/cms/registry"
-import { hasPermission } from "@/lib/cms/roles"
 import { db } from "@/lib/db"
 import { contactMessages, pageRevisions } from "@/lib/db/schema"
 
@@ -43,7 +42,7 @@ export default async function AdminPagesDashboard() {
     getFeatureOverview(),
     db.select({ value: count() }).from(contactMessages).where(eq(contactMessages.status, "new")),
   ])
-  const canEdit = hasPermission(user.role, "edit_content")
+  const canEdit = userCan(user, "edit_content")
   const firstName = user.name.trim().split(/\s+/)[0]
   const bySlug = new Map(rows.map((row) => [row.slug, row]))
   const pillarRow = bySlug.get("pillars")

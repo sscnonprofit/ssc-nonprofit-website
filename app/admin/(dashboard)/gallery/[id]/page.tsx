@@ -47,7 +47,7 @@ export default async function AdminAlbumPage({ params }: { params: Promise<{ id:
       </div>
 
       <AlbumDetailsForm
-        role={user?.role ?? "viewer"}
+        permissions={user?.permissions ?? []}
         album={{
           id: album.id,
           title: album.title,

@@ -71,7 +71,7 @@ export function BuilderEditor({
   initialDoc,
   status,
   hasDraft,
-  isAdmin,
+  canPublish,
   themeVars,
   revisions,
 }: {
@@ -79,7 +79,7 @@ export function BuilderEditor({
   initialDoc: BuilderDoc
   status: string
   hasDraft: boolean
-  isAdmin: boolean
+  canPublish: boolean
   themeVars: Record<string, string>
   revisions: RevisionSummary[]
 }) {
@@ -383,7 +383,7 @@ export function BuilderEditor({
                 <DropdownMenuItem onClick={exportPage}>Export page JSON</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => importRef.current?.click()} disabled={busy}>Import page JSON</DropdownMenuItem>
               </DropdownMenuGroup>
-              {isAdmin && (
+              {canPublish && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
@@ -425,7 +425,7 @@ export function BuilderEditor({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          {isAdmin ? (
+          {canPublish ? (
             <Button size="sm" onClick={publish} disabled={busy}>
               {busy ? <Loader2Icon className="size-4 animate-spin" /> : <UploadCloudIcon className="size-4" />}
               Publish

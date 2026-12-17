@@ -125,12 +125,14 @@ export function DesignStudio({
   initialTheme,
   publishedTheme,
   hasDraft,
-  isAdmin,
+  canPublish,
+  canEditCss,
 }: {
   initialTheme: ThemeSettings
   publishedTheme: ThemeSettings
   hasDraft: boolean
-  isAdmin: boolean
+  canPublish: boolean
+  canEditCss: boolean
 }) {
   const router = useRouter()
   const [history, dispatch] = useReducer(historyReducer, {
@@ -299,7 +301,7 @@ export function DesignStudio({
       const parsed = JSON.parse(await file.text())
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !parsed.colors || !parsed.typography) throw new Error("Invalid theme export")
       const imported = sanitizeTheme(parsed)
-      if (!isAdmin) imported.customCss = theme.customCss
+      if (!canEditCss) imported.customCss = theme.customCss
       dispatch({ type: "replace", theme: imported })
       toast.success("Theme imported. Review it, then save or publish.")
     } catch {
@@ -381,7 +383,7 @@ export function DesignStudio({
           <Button size="sm" variant="outline" onClick={handleSave} disabled={pending || !dirty}>
             Save draft
           </Button>
-          {isAdmin && (
+          {canPublish && (
             <Button size="sm" onClick={handlePublish} disabled={pending || (!dirty && !draftPending)}>
               Publish
             </Button>
@@ -785,15 +787,15 @@ export function DesignStudio({
                 <ControlGroup
                   title="Custom CSS"
                   description={
-                    isAdmin
+                    canEditCss
                       ? "Added after the theme on the public site. Imports and scripts are blocked."
-                      : "Only admins can edit custom CSS."
+                      : "You don't have permission to edit custom CSS."
                   }
                 >
                   <Textarea
                     aria-label="Custom CSS"
                     value={theme.customCss}
-                    disabled={!isAdmin}
+                    disabled={!canEditCss}
                     maxLength={CUSTOM_CSS_MAX}
                     spellCheck={false}
                     rows={10}
@@ -808,7 +810,7 @@ export function DesignStudio({
                     </span>
                   </div>
                 </ControlGroup>
-                {isAdmin && (
+                {canEditCss && (
                   <ControlGroup title="Reset" description="Loads the original SSC theme into the draft.">
                     <Button size="sm" variant="outline" onClick={handleReset} disabled={pending}>
                       <RotateCcwIcon />

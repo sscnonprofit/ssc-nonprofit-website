@@ -6,7 +6,7 @@ import {
   calendarWorkspaces,
   user as users,
 } from "@/lib/db/schema";
-import { getSessionUser, type SessionUser } from "@/lib/cms/auth-helpers";
+import { getSessionUser, userCan, type SessionUser } from "@/lib/cms/auth-helpers";
 import {
   clearMonth,
   forCalendar,
@@ -41,11 +41,22 @@ export async function readStore() {
     throw new CalendarInputError("Calendar storage has not been initialized");
   return { ...row, document: row.document as CalendarDocument };
 }
-export async function staffSession() {
+/**
+ * The signed-in staff member, with `role` replaced by their calendar role so the
+ * calendar code (and the calendar UI) can keep using admin/editor/viewer:
+ * "admin" = may manage every calendar, "editor" = may edit calendars they are
+ * assigned to, "viewer" = read-only. Derived from permissions, not the account role.
+ */
+export async function staffSession(): Promise<SessionUser> {
   const user = await getSessionUser();
-  if (!user || !["admin", "editor", "viewer"].includes(user.role))
+  if (!user || !userCan(user, "view_content"))
     throw new CalendarInputError("Sign in to access staff calendars");
-  return user;
+  const role = userCan(user, "manage_calendars")
+    ? "admin"
+    : userCan(user, "edit_content")
+      ? "editor"
+      : "viewer";
+  return { ...user, role };
 }
 export async function adminWorkspace(): Promise<Workspace> {
   const user = await staffSession();

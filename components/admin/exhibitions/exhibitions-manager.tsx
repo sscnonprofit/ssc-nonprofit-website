@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -86,12 +87,12 @@ function deadlineLabel(item: AdminExhibition) {
 export function ExhibitionsManager({
   exhibitions,
   albums,
-  role,
+  permissions,
   initialEditId,
 }: {
   exhibitions: AdminExhibition[]
   albums: AlbumOption[]
-  role: string
+  permissions: Permission[]
   initialEditId: number | null
 }) {
   const router = useRouter()
@@ -103,8 +104,9 @@ export function ExhibitionsManager({
   const [reviewing, setReviewing] = useState<{ id: number; title: string } | null>(null)
   const [deleting, setDeleting] = useState<AdminExhibition | null>(null)
   const [pending, startTransition] = useTransition()
-  const canEdit = role === "admin" || role === "editor"
-  const isAdmin = role === "admin"
+  const canEdit = can(permissions, "edit_content")
+  const isAdmin = can(permissions, "publish_content")
+  const canDeleteSubmissions = can(permissions, "delete_submissions")
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -390,11 +392,11 @@ export function ExhibitionsManager({
         exhibitionId={editingId}
         initial={editing?.form ?? null}
         albums={albums}
-        role={role}
+        canPublish={isAdmin}
         onSaved={() => router.refresh()}
       />
 
-      <SubmissionsDialog exhibition={reviewing} canEdit={canEdit} isAdmin={isAdmin} onClose={() => setReviewing(null)} onChanged={() => router.refresh()} />
+      <SubmissionsDialog exhibition={reviewing} canEdit={canEdit} isAdmin={canDeleteSubmissions} onClose={() => setReviewing(null)} onChanged={() => router.refresh()} />
 
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent>

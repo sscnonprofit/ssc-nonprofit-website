@@ -21,7 +21,7 @@ export default async function ApplicationsAdminPage({ searchParams }: { searchPa
       <ApplicationsInbox
         applications={applications}
         jobs={jobOptions}
-        role={user?.role ?? "viewer"}
+        permissions={user?.permissions ?? []}
         initialJobId={Number.isInteger(jobId) && jobId > 0 ? jobId : null}
       />
     </div>

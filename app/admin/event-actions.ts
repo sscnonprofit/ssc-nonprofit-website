@@ -3,7 +3,7 @@
 import { and, eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { slugify } from "@/lib/builder/schema"
 import { db } from "@/lib/db"
 import { eventRsvps, events } from "@/lib/db/schema"
@@ -110,7 +110,7 @@ export async function saveEventAction(input: EventInput): Promise<Result<{ id: n
   if (input.id && !existing) return { ok: false, error: "That event no longer exists." }
 
   let status: EventStatus = isEventStatus(input.status) ? input.status : "draft"
-  if (user.role !== "admin") {
+  if (!userCan(user, "publish_content")) {
     // Only admins publish or cancel; editors keep the current status (or draft for new events).
     status = (existing?.status as EventStatus | undefined) ?? "draft"
   }
@@ -200,7 +200,7 @@ export async function duplicateEventAction(id: number): Promise<Result<{ id: num
 }
 
 export async function setEventStatusAction(id: number, status: string): Promise<Result> {
-  const user = await requireAdmin()
+  const user = await requirePermission("publish_content")
   if (!isEventStatus(status)) return { ok: false, error: "Unknown status." }
   const event = await getEventById(id)
   if (!event) return { ok: false, error: "That event no longer exists." }
@@ -235,7 +235,7 @@ export async function deleteEventAction(id: number): Promise<Result> {
   if (!event) return { ok: false, error: "That event no longer exists." }
   // Editors may remove drafts; deleting anything that has been public needs an admin.
   if (event.status === "draft") await requireEditor()
-  else await requireAdmin()
+  else await requirePermission("publish_content")
   await db.delete(eventRsvps).where(eq(eventRsvps.eventId, id))
   await db.delete(events).where(eq(events.id, id))
   revalidateEvents(event.slug)
@@ -339,7 +339,7 @@ export async function promoteRsvpAction(rsvpId: number, eventId: number, overCap
         .limit(1)
       if (!rsvp) throw new RsvpRejected("That sign-up no longer exists.")
       if (rsvp.status === "confirmed") return
-      if (event.capacity && !(overCapacity && user.role === "admin")) {
+      if (event.capacity && !(overCapacity && userCan(user, "publish_content"))) {
         const left = event.capacity - (await confirmedGuests(tx, eventId, rsvp.occurrence))
         if (rsvp.guests > left) {
           throw new RsvpRejected(left <= 0 ? "That date is still full." : `Only ${left} ${left === 1 ? "spot is" : "spots are"} open.`)

@@ -1,8 +1,7 @@
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
 import { PageEditor } from "@/components/admin/page-editor"
-import { auth } from "@/lib/auth"
+import { getSessionUser, userCan } from "@/lib/cms/auth-helpers"
 import { getPageRow, listRevisions } from "@/lib/cms/pages"
 import { getCmsDoc } from "@/lib/cms/registry"
 import { getLeadershipDefaults } from "@/lib/cms/leadership-content"
@@ -13,13 +12,12 @@ export default async function AdminPageEditorRoute({ params }: { params: Promise
   const doc = getCmsDoc(slug)
   if (!doc) notFound()
 
-  const [row, revisions, session] = await Promise.all([
+  const [row, revisions, user] = await Promise.all([
     getPageRow(slug),
     listRevisions(slug),
-    auth.api.getSession({ headers: await headers() }),
+    getSessionUser(),
   ])
 
-  const role = (session?.user as { role?: string } | undefined)?.role ?? "editor"
   const savedContent = row?.draftContent ?? row?.content
   const activeContent =
     savedContent === undefined || savedContent === null
@@ -41,7 +39,7 @@ export default async function AdminPageEditorRoute({ params }: { params: Promise
       initialContent={JSON.stringify(activeContent, null, 2)}
       status={row?.status ?? "draft"}
       hasDraft={Boolean(row?.draftContent)}
-      canPublish={role === "admin"}
+      canPublish={userCan(user, "publish_content")}
       revisions={revisions}
     />
   )

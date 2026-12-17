@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -20,7 +21,7 @@ import {
 import { Input } from "@/components/ui/input"
 import type { AdminAlbum } from "@/lib/events/data"
 
-export function AlbumsManager({ albums: initial, role }: { albums: AdminAlbum[]; role: string }) {
+export function AlbumsManager({ albums: initial, permissions }: { albums: AdminAlbum[]; permissions: Permission[] }) {
   const router = useRouter()
   const [albums, setAlbums] = useState(initial)
   const [pending, startTransition] = useTransition()
@@ -28,7 +29,8 @@ export function AlbumsManager({ albums: initial, role }: { albums: AdminAlbum[];
   const [title, setTitle] = useState("")
   const [toDelete, setToDelete] = useState<AdminAlbum | null>(null)
 
-  const canEdit = role === "admin" || role === "editor"
+  const canEdit = can(permissions, "edit_content")
+  const canPublish = can(permissions, "publish_content")
 
   function create() {
     startTransition(async () => {
@@ -143,7 +145,7 @@ export function AlbumsManager({ albums: initial, role }: { albums: AdminAlbum[];
                       variant="ghost"
                       size="icon"
                       className="size-11 text-destructive"
-                      disabled={pending || (album.status === "published" && role !== "admin")}
+                      disabled={pending || (album.status === "published" && !canPublish)}
                       onClick={() => setToDelete(album)}
                     >
                       <Trash2Icon className="size-4" />

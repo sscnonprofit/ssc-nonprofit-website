@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { getPageRow, listRevisions } from "@/lib/cms/pages"
 import { DEFAULT_THEME, sanitizeTheme, validateCustomCss, type ThemeSettings } from "@/lib/cms/theme"
 import { THEME_SLUG } from "@/lib/cms/theme-store"
@@ -37,7 +37,7 @@ async function upsertDraft(theme: ThemeSettings, userId: string) {
 
 export async function saveThemeDraftAction(input: unknown): Promise<Result> {
   try {
-    const user = await requireEditor()
+    const user = await requirePermission("manage_design")
     const theme = sanitizeTheme(input)
     const raw = (input ?? {}) as { customCss?: unknown }
 
@@ -46,8 +46,8 @@ export async function saveThemeDraftAction(input: unknown): Promise<Result> {
       if (cssError) return { ok: false, error: cssError }
     }
 
-    // Custom CSS is admin-only: editors keep whatever is already stored.
-    if (user.role !== "admin") {
+    // Without the custom CSS permission, whatever CSS is already stored is kept.
+    if (!userCan(user, "edit_custom_css")) {
       const row = await getPageRow(THEME_SLUG)
       const stored = row ? sanitizeTheme(row.draftContent ?? row.content) : DEFAULT_THEME
       theme.customCss = stored.customCss
@@ -62,7 +62,7 @@ export async function saveThemeDraftAction(input: unknown): Promise<Result> {
 
 export async function publishThemeAction(): Promise<Result> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("publish_content")
     const row = await getPageRow(THEME_SLUG)
     if (!row?.draftContent) return { ok: false, error: "There are no theme changes to publish." }
     const theme = sanitizeTheme(row.draftContent)
@@ -87,7 +87,7 @@ export async function publishThemeAction(): Promise<Result> {
 
 export async function discardThemeDraftAction(): Promise<Result> {
   try {
-    await requireEditor()
+    await requirePermission("manage_design")
     await db.update(pages).set({ draftContent: null, updatedAt: new Date() }).where(eq(pages.slug, THEME_SLUG))
     return { ok: true }
   } catch (error) {
@@ -97,7 +97,9 @@ export async function discardThemeDraftAction(): Promise<Result> {
 
 export async function resetThemeAction(): Promise<Result> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_design")
+    // Resetting also clears custom CSS, so it needs that permission too.
+    if (!userCan(user, "edit_custom_css")) throw new Error("You do not have permission to do this.")
     await upsertDraft(DEFAULT_THEME, user.id)
     return { ok: true }
   } catch (error) {
@@ -109,7 +111,7 @@ export async function listThemeRevisionsAction(): Promise<
   Result<{ id: number; editedBy: string | null; note: string | null; createdAt: string }[]>
 > {
   try {
-    await requireEditor()
+    await requirePermission("manage_design")
     const revisions = await listRevisions(THEME_SLUG, 30)
     return {
       ok: true,
@@ -128,11 +130,11 @@ export async function listThemeRevisionsAction(): Promise<
 /** Loads a past published theme into the draft so it can be reviewed before publishing. */
 export async function restoreThemeRevisionAction(revisionId: number): Promise<Result<ThemeSettings>> {
   try {
-    const user = await requireEditor()
+    const user = await requirePermission("manage_design")
     const [revision] = await db.select().from(pageRevisions).where(eq(pageRevisions.id, revisionId)).limit(1)
     if (!revision || revision.pageSlug !== THEME_SLUG) return { ok: false, error: "Revision not found" }
     const theme = sanitizeTheme(revision.content)
-    if (user.role !== "admin") {
+    if (!userCan(user, "edit_custom_css")) {
       const row = await getPageRow(THEME_SLUG)
       theme.customCss = row ? sanitizeTheme(row.draftContent ?? row.content).customCss : ""
     }

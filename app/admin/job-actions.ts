@@ -3,7 +3,7 @@
 import { and, eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { slugify } from "@/lib/builder/schema"
 import { db } from "@/lib/db"
 import { jobApplications, jobPostings } from "@/lib/db/schema"
@@ -81,7 +81,7 @@ async function uniqueSlug(base: string, ignoreId?: number) {
 export async function saveJobAction(input: JobInput): Promise<Result<{ id: number; slug: string }>> {
   try {
     const user = await requireEditor()
-    const isAdmin = user.role === "admin"
+    const isAdmin = userCan(user, "publish_content")
     const existing = input.id ? await getJobById(input.id) : null
     if (input.id && !existing) return { ok: false, error: "This job posting no longer exists." }
 
@@ -157,7 +157,7 @@ export async function duplicateJobAction(id: number): Promise<Result<{ id: numbe
 
 export async function setJobStatusAction(id: number, status: string): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("publish_content")
     if (!isJobStatus(status)) return { ok: false, error: "Unknown status." }
     const [updated] = await db.update(jobPostings).set({ status, updatedAt: new Date() }).where(eq(jobPostings.id, id)).returning({ slug: jobPostings.slug })
     if (!updated) return { ok: false, error: "This job posting no longer exists." }
@@ -197,7 +197,7 @@ export async function deleteJobAction(id: number): Promise<Result> {
     const user = await requireEditor()
     const existing = await getJobById(id)
     if (!existing) return { ok: false, error: "This job posting no longer exists." }
-    if (user.role !== "admin" && existing.status !== "draft") return { ok: false, error: "Only an admin can delete a published job posting." }
+    if (!userCan(user, "publish_content") && existing.status !== "draft") return { ok: false, error: "You need permission to publish before you can delete a published job posting." }
     await db.delete(jobApplications).where(eq(jobApplications.jobId, id))
     await db.delete(jobPostings).where(eq(jobPostings.id, id))
     revalidateJobs(existing.slug)
@@ -252,7 +252,7 @@ export async function updateApplicationStatusAction(id: number, status: string, 
 
 export async function deleteApplicationAction(id: number): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("delete_submissions")
     await db.delete(jobApplications).where(eq(jobApplications.id, id))
     revalidatePath("/admin/jobs")
     return { ok: true }

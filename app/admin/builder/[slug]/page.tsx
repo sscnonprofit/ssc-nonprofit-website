@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 
 import { BuilderEditor } from "@/components/admin/builder/builder-editor"
-import { getSessionUser } from "@/lib/cms/auth-helpers"
+import { getSessionUser, userCan } from "@/lib/cms/auth-helpers"
 import { getPageRow, listRevisions } from "@/lib/cms/pages"
 import { getTheme } from "@/lib/cms/theme-store"
 import { themeToVars } from "@/lib/cms/theme"
@@ -27,7 +27,7 @@ export default async function BuilderPage({ params }: { params: Promise<{ slug: 
       initialDoc={sanitizeDoc(row.draftContent ?? row.content)}
       status={row.status}
       hasDraft={Boolean(row.draftContent)}
-      isAdmin={user.role === "admin"}
+      canPublish={userCan(user, "publish_content")}
       themeVars={themeToVars(theme, { allColors: true })}
       revisions={revisions.map((r) => ({ id: r.id, note: r.note, createdAt: r.createdAt.toISOString(), content: r.content }))}
     />

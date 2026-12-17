@@ -87,21 +87,21 @@ export function EventFormSheet({
   onOpenChange,
   eventId,
   detail,
-  role,
+  canPublish,
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   eventId: number | null
   detail: AdminEventDetail | null
-  role: string
+  canPublish: boolean
   onSaved: () => void
 }) {
   const [form, setForm] = useState<FormState>(blankForm)
   const [slugTouched, setSlugTouched] = useState(false)
   const [dates, setDates] = useState<AdminEventDetail["dates"]>([])
   const [pending, startTransition] = useTransition()
-  const isAdmin = role === "admin"
+  const isAdmin = canPublish
 
   // Load once per opening; later refreshes of `detail` must not wipe unsaved edits.
   const loadKey = open ? String(eventId ?? "new") : null
@@ -336,7 +336,7 @@ export function EventFormSheet({
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="event-status" label="Status" hint={isAdmin ? undefined : "An admin publishes events."}>
+            <Field id="event-status" label="Status" hint={isAdmin ? undefined : "Publishing needs the publish permission."}>
               <Select
                 items={EVENT_STATUS_OPTIONS}
                 value={form.status}

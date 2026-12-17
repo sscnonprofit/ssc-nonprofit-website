@@ -3,7 +3,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission, userCan } from "@/lib/cms/auth-helpers"
 import { slugify } from "@/lib/builder/schema"
 import { db } from "@/lib/db"
 import { galleryAlbums, galleryPhotos } from "@/lib/db/schema"
@@ -64,7 +64,7 @@ export async function updateAlbumAction(id: number, input: AlbumUpdate): Promise
   if (!title) return { ok: false, error: "Enter an album name." }
 
   // Editors can save drafts; only admins change what is public.
-  const status = user.role === "admin" ? (input.status === "published" ? "published" : "draft") : album.status
+  const status = userCan(user, "publish_content") ? (input.status === "published" ? "published" : "draft") : album.status
   const slug = await uniqueAlbumSlug(slugify(input.slug || title) || "album", id)
 
   await db
@@ -89,7 +89,7 @@ export async function deleteAlbumAction(id: number): Promise<Result> {
   const album = await getAlbumById(id)
   if (!album) return { ok: false, error: "That album no longer exists." }
   if (album.status === "draft") await requireEditor()
-  else await requireAdmin()
+  else await requirePermission("publish_content")
   await db.delete(galleryPhotos).where(eq(galleryPhotos.albumId, id))
   await db.delete(galleryAlbums).where(eq(galleryAlbums.id, id))
   revalidateGallery(album.slug)

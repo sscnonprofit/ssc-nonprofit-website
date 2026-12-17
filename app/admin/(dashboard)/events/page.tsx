@@ -8,8 +8,7 @@ export const metadata: Metadata = { title: "Events" }
 export const dynamic = "force-dynamic"
 
 export default async function AdminEventsPage() {
-  const [user, events, details] = await Promise.all([getSessionUser(), listAdminEvents(), listAdminEventDetails()])
-  const role = user?.role ?? "viewer"
+  const [user, events, details] = await Promise.all([getSessionUser(), listAdminEvents(), listAdminEventDetails()])
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -18,7 +17,7 @@ export default async function AdminEventsPage() {
           Create events, repeat them on a schedule, collect RSVPs and publish them to the public calendar.
         </p>
       </div>
-      <EventsManager events={events} details={details} role={role} />
+      <EventsManager events={events} details={details} permissions={user?.permissions ?? []} />
     </div>
   )
 }

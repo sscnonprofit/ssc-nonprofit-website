@@ -18,7 +18,7 @@ export default async function JobsAdminPage({ searchParams }: { searchParams: Pr
           Post open positions on the Employment page and review applications as they come in.
         </p>
       </div>
-      <JobsManager jobs={jobs} role={user?.role ?? "viewer"} initialEditId={Number.isInteger(editId) && editId > 0 ? editId : null} />
+      <JobsManager jobs={jobs} permissions={user?.permissions ?? []} initialEditId={Number.isInteger(editId) && editId > 0 ? editId : null} />
     </div>
   )
 }

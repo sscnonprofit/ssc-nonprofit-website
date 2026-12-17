@@ -79,7 +79,7 @@ export function ExhibitionFormDialog({
   exhibitionId,
   initial,
   albums,
-  role,
+  canPublish,
   onSaved,
 }: {
   open: boolean
@@ -87,13 +87,13 @@ export function ExhibitionFormDialog({
   exhibitionId: number | null
   initial: ExhibitionForm | null
   albums: AlbumOption[]
-  role: string
+  canPublish: boolean
   onSaved: () => void
 }) {
   const [form, setForm] = useState<ExhibitionForm>(blankForm)
   const [slugTouched, setSlugTouched] = useState(false)
   const [pending, startTransition] = useTransition()
-  const isAdmin = role === "admin"
+  const isAdmin = canPublish
 
   // Load once per opening so a background refresh never wipes unsaved edits.
   const loadKey = open ? String(exhibitionId ?? "new") : null
@@ -252,7 +252,7 @@ export function ExhibitionFormDialog({
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="ex-status" label="Status" hint={isAdmin ? statusHint : "An admin changes the status."}>
+            <Field id="ex-status" label="Status" hint={isAdmin ? statusHint : "Changing the status needs the publish permission."}>
               <Select
                 items={EXHIBITION_STATUS_OPTIONS}
                 value={form.status}

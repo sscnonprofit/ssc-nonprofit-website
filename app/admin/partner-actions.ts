@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import fallback from "@/content/pillars.json"
-import { requireAdmin, requireEditor } from "@/lib/cms/auth-helpers"
+import { requireEditor, requirePermission } from "@/lib/cms/auth-helpers"
 import { getPartnerSection, remainingPartnerDraft, replacePartnerSection, validatePartnerSection } from "@/lib/cms/partners"
 import { db } from "@/lib/db"
 import { pages, pageRevisions } from "@/lib/db/schema"
@@ -11,7 +11,7 @@ import { pages, pageRevisions } from "@/lib/db/schema"
 export async function updatePartnersAction(input: unknown, mode: "draft" | "publish" | "discard", expectedVersion: string | null) {
   try {
     if (!["draft", "publish", "discard"].includes(mode)) return { ok: false as const, error: "Unknown partner action." }
-    const user = mode === "publish" ? await requireAdmin() : await requireEditor()
+    const user = mode === "publish" ? await requirePermission("publish_content") : await requireEditor()
     const section = mode === "discard" ? null : validatePartnerSection(input)
     const result = await db.transaction(async (tx) => {
       // Partners belong to the shared site, not a user's private workspace. Access is role-gated above.

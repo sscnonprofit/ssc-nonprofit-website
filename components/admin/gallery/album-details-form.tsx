@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -14,11 +15,11 @@ const fieldClass =
 export function AlbumDetailsForm({
   album,
   events,
-  role,
+  permissions,
 }: {
   album: AlbumUpdate & { id: number }
   events: { id: number; title: string }[]
-  role: string
+  permissions: Permission[]
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -30,8 +31,8 @@ export function AlbumDetailsForm({
     featured: album.featured,
     eventId: album.eventId,
   })
-  const canEdit = role === "admin" || role === "editor"
-  const canPublish = role === "admin"
+  const canEdit = can(permissions, "edit_content")
+  const canPublish = can(permissions, "publish_content")
 
   function patch(next: Partial<AlbumUpdate>) {
     setForm((current) => ({ ...current, ...next }))
@@ -138,7 +139,7 @@ export function AlbumDetailsForm({
             <option value="draft">Draft</option>
             <option value="published">Published</option>
           </select>
-          {!canPublish ? <p className="text-xs text-muted-foreground">Only admins can publish albums.</p> : null}
+          {!canPublish ? <p className="text-xs text-muted-foreground">Publishing albums needs the publish permission.</p> : null}
         </div>
       </div>
 

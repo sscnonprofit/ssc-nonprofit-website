@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 
 import { SubscribersPanel } from "@/components/admin/subscribers/subscribers-panel"
 import { facilityToday } from "@/lib/calendars/model"
-import { getSessionUser } from "@/lib/cms/auth-helpers"
+import { getSessionUser, userCan } from "@/lib/cms/auth-helpers"
 import { isInterrupted, listCampaigns } from "@/lib/email/campaigns"
 import { isEmailConfigured } from "@/lib/email/config"
 import { audienceOptions, listSubscribers } from "@/lib/email/subscribers"
@@ -15,7 +15,7 @@ export const maxDuration = 300
 
 export default async function SubscribersAdminPage() {
   const user = await getSessionUser()
-  if (!user || user.role !== "admin") redirect("/admin")
+  if (!user || !userCan(user, "manage_subscribers")) redirect("/admin")
 
   const [subscribers, campaigns] = await Promise.all([listSubscribers(), listCampaigns()])
   const now = Date.now()

@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -72,11 +73,11 @@ const STATUS_STYLES: Record<string, string> = {
 export function EventsManager({
   events,
   details,
-  role,
+  permissions,
 }: {
   events: AdminEvent[]
   details: Record<number, AdminEventDetail>
-  role: string
+  permissions: Permission[]
 }) {
   const router = useRouter()
   const [filter, setFilter] = useState<Filter>("all")
@@ -87,8 +88,8 @@ export function EventsManager({
   const [deleting, setDeleting] = useState<AdminEvent | null>(null)
   const [cancelling, setCancelling] = useState<AdminEvent | null>(null)
   const [pending, startTransition] = useTransition()
-  const canEdit = role === "admin" || role === "editor"
-  const isAdmin = role === "admin"
+  const canEdit = can(permissions, "edit_content")
+  const isAdmin = can(permissions, "publish_content")
 
   const visible = useMemo(() => {
     const now = Date.now()
@@ -366,7 +367,7 @@ export function EventsManager({
         onOpenChange={setSheetOpen}
         eventId={editingId}
         detail={editingId ? (details[editingId] ?? null) : null}
-        role={role}
+        canPublish={isAdmin}
         onSaved={() => router.refresh()}
       />
 

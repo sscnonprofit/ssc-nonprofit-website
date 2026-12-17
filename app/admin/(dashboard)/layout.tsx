@@ -6,6 +6,8 @@ import { AdminShell } from "@/components/admin/admin-shell"
 import { AdminThemeProvider } from "@/components/admin/admin-theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { auth } from "@/lib/auth"
+import { loadOverrides } from "@/lib/cms/permission-store"
+import { effectivePermissions } from "@/lib/cms/roles"
 import { db } from "@/lib/db"
 import { contactMessages } from "@/lib/db/schema"
 import { countNewApplications } from "@/lib/employment/jobs"
@@ -16,7 +18,8 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
   if ((session.user as { disabled?: boolean }).disabled) redirect("/admin/sign-in?suspended=1")
 
   const role = (session.user as { role?: string }).role ?? "editor"
-  const [newApplications, newMessages] = await Promise.all([
+  const [permissions, newApplications, newMessages] = await Promise.all([
+    loadOverrides(session.user.id).then((overrides) => effectivePermissions(role, overrides)),
     countNewApplications().catch(() => 0),
     db
       .select({ value: count() })
@@ -29,7 +32,7 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
   return (
     <>
       <AdminThemeProvider>
-        <AdminShell userName={session.user.name} userEmail={session.user.email} role={role} newApplications={newApplications} newMessages={newMessages}>
+        <AdminShell userName={session.user.name} userEmail={session.user.email} role={role} permissions={permissions} newApplications={newApplications} newMessages={newMessages}>
           {children}
           <Toaster />
         </AdminShell>

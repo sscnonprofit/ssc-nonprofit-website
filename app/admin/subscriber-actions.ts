@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { facilityToday } from "@/lib/calendars/model"
-import { requireAdmin } from "@/lib/cms/auth-helpers"
+import { requirePermission } from "@/lib/cms/auth-helpers"
 import { checkContent, isEmail, normalizeEmailList, resolveRecipients } from "@/lib/email/announcement"
 import {
   campaignReport,
@@ -41,7 +41,7 @@ function assertConfigured() {
 /** Saves the composer as a draft (or updates a scheduled email). */
 export async function saveCampaignAction(id: string | null, content: unknown, audience: unknown): Promise<Result<{ id: string }>> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     const input = parseCampaignInput(content, audience)
     const savedId = await saveCampaign({ id, ...input }, user)
     revalidatePath(PATH)
@@ -53,7 +53,7 @@ export async function saveCampaignAction(id: string | null, content: unknown, au
 
 export async function deleteCampaignAction(id: string): Promise<Result> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     await deleteCampaign(String(id), user.id)
     revalidatePath(PATH)
     return { ok: true }
@@ -64,7 +64,7 @@ export async function deleteCampaignAction(id: string): Promise<Result> {
 
 export async function duplicateCampaignAction(id: string): Promise<Result<{ id: string }>> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     const newId = await duplicateCampaign(String(id), user)
     revalidatePath(PATH)
     return { ok: true, id: newId }
@@ -76,7 +76,7 @@ export async function duplicateCampaignAction(id: string): Promise<Result<{ id: 
 /** Saves, then schedules for the morning send on `date` (YYYY-MM-DD, after today). */
 export async function scheduleCampaignAction(id: string | null, content: unknown, audience: unknown, date: string): Promise<Result<{ id: string }>> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     assertConfigured()
     const input = parseCampaignInput(content, audience)
     assertSendable(input.content)
@@ -93,7 +93,7 @@ export async function scheduleCampaignAction(id: string | null, content: unknown
 
 export async function unscheduleCampaignAction(id: string): Promise<Result> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     await scheduleCampaign(String(id), null, user.id)
     revalidatePath(PATH)
     return { ok: true }
@@ -114,7 +114,7 @@ export async function sendCampaignAction(
 ): Promise<Result<{ id: string; sent: number; failed: number; failedEmails: string[] }>> {
   let savedId = id
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     assertConfigured()
     const input = parseCampaignInput(content, audience)
     assertSendable(input.content)
@@ -131,7 +131,7 @@ export async function sendCampaignAction(
 /** Re-sends to failed addresses, or finishes an interrupted send. */
 export async function retryCampaignAction(id: string, mode: "retry-failed" | "resume"): Promise<Result<{ sent: number; failed: number }>> {
   try {
-    const user = await requireAdmin()
+    const user = await requirePermission("manage_subscribers")
     assertConfigured()
     const result = await deliverCampaign(String(id), user, { type: mode === "resume" ? "resume" : "retry-failed" })
     revalidatePath(PATH)
@@ -144,7 +144,7 @@ export async function retryCampaignAction(id: string, mode: "retry-failed" | "re
 
 export async function campaignReportAction(id: string): Promise<Result<{ rows: Awaited<ReturnType<typeof campaignReport>> }>> {
   try {
-    await requireAdmin()
+    await requirePermission("manage_subscribers")
     return { ok: true, rows: await campaignReport(String(id)) }
   } catch (error) {
     return fail(error, "Couldn't load the delivery report.")
@@ -157,7 +157,7 @@ export async function campaignReportAction(id: string): Promise<Result<{ rows: A
  */
 export async function previewAnnouncementAction(content: unknown, sampleEmail?: string): Promise<Result<{ html: string; subject: string; text: string; recipient: string }>> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requirePermission("manage_subscribers")
     const { content: parsed } = parseCampaignInput(content, {})
     const sample = sampleEmail ? (await listSubscribers()).find((row) => row.email === sampleEmail.trim().toLowerCase()) : undefined
     const recipient = sample ? { email: sample.email, name: sample.name } : { email: admin.email, name: admin.name }
@@ -171,7 +171,7 @@ export async function previewAnnouncementAction(content: unknown, sampleEmail?: 
 /** Sends a "[Test]" copy to staff addresses only. Defaults to the signed-in admin. */
 export async function sendTestAnnouncementAction(id: string | null, content: unknown, recipients: string): Promise<Result<{ sentTo: string[] }>> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requirePermission("manage_subscribers")
     assertConfigured()
     const { content: parsed } = parseCampaignInput(content, {})
     assertSendable(parsed)
@@ -199,7 +199,7 @@ export async function sendTestAnnouncementAction(id: string | null, content: unk
 /** Lets an admin remove an address from every list (e.g. after a phone request). */
 export async function unsubscribeSubscriberAction(email: string): Promise<Result> {
   try {
-    await requireAdmin()
+    await requirePermission("manage_subscribers")
     const changed = await unsubscribeEverywhere(String(email ?? ""))
     if (!changed) throw new Error("That address is already unsubscribed.")
     revalidatePath(PATH)

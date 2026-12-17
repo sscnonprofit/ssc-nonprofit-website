@@ -1,7 +1,7 @@
 import { put } from "@vercel/blob"
 import { type NextRequest, NextResponse } from "next/server"
 
-import { requireEditor } from "@/lib/cms/auth-helpers"
+import { requirePermission } from "@/lib/cms/auth-helpers"
 
 // Vercel caps function request bodies at 4.5 MB; the admin scales images down before upload.
 const MAX_BYTES = 4.5 * 1024 * 1024
@@ -28,7 +28,7 @@ function safeBaseName(name: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireEditor()
+    await requirePermission("manage_media")
   } catch {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }

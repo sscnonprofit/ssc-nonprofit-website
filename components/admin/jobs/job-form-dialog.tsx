@@ -74,20 +74,20 @@ export function JobFormDialog({
   onOpenChange,
   jobId,
   initial,
-  role,
+  canPublish,
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   jobId: number | null
   initial: JobForm | null
-  role: string
+  canPublish: boolean
   onSaved: () => void
 }) {
   const [form, setForm] = useState<JobForm>(blankForm)
   const [slugTouched, setSlugTouched] = useState(false)
   const [pending, startTransition] = useTransition()
-  const isAdmin = role === "admin"
+  const isAdmin = canPublish
 
   // Load once per opening so a background refresh never wipes unsaved edits.
   const loadKey = open ? String(jobId ?? "new") : null
@@ -218,7 +218,7 @@ export function JobFormDialog({
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="job-status" label="Status" hint={isAdmin ? statusHint : "An admin changes the status."}>
+            <Field id="job-status" label="Status" hint={isAdmin ? statusHint : "Changing the status needs the publish permission."}>
               <Select
                 items={JOB_STATUS_OPTIONS}
                 value={form.status}

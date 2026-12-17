@@ -1,5 +1,6 @@
 "use client"
 
+import { can, type Permission } from "@/lib/cms/roles"
 import { useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -76,11 +77,11 @@ function deadlineLabel(item: AdminJob) {
 
 export function JobsManager({
   jobs,
-  role,
+  permissions,
   initialEditId,
 }: {
   jobs: AdminJob[]
-  role: string
+  permissions: Permission[]
   initialEditId: number | null
 }) {
   const router = useRouter()
@@ -92,8 +93,9 @@ export function JobsManager({
   const [reviewing, setReviewing] = useState<{ id: number; title: string } | null>(null)
   const [deleting, setDeleting] = useState<AdminJob | null>(null)
   const [pending, startTransition] = useTransition()
-  const canEdit = role === "admin" || role === "editor"
-  const isAdmin = role === "admin"
+  const canEdit = can(permissions, "edit_content")
+  const isAdmin = can(permissions, "publish_content")
+  const canDeleteSubmissions = can(permissions, "delete_submissions")
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -372,11 +374,11 @@ export function JobsManager({
         onOpenChange={onDialogChange}
         jobId={editingId}
         initial={editing?.form ?? null}
-        role={role}
+        canPublish={isAdmin}
         onSaved={() => router.refresh()}
       />
 
-      <ApplicationsDialog job={reviewing} canEdit={canEdit} isAdmin={isAdmin} onClose={() => setReviewing(null)} onChanged={() => router.refresh()} />
+      <ApplicationsDialog job={reviewing} canEdit={canEdit} isAdmin={canDeleteSubmissions} onClose={() => setReviewing(null)} onChanged={() => router.refresh()} />
 
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent>

@@ -2,8 +2,7 @@ import type { Metadata } from "next"
 import { desc } from "drizzle-orm"
 
 import { MessagesManager } from "@/components/admin/messages/messages-manager"
-import { getSessionUser } from "@/lib/cms/auth-helpers"
-import { hasPermission } from "@/lib/cms/roles"
+import { getSessionUser, userCan } from "@/lib/cms/auth-helpers"
 import { db } from "@/lib/db"
 import { contactMessages } from "@/lib/db/schema"
 import { getMessageFilters } from "@/lib/messages/filter-store"
@@ -42,8 +41,8 @@ export default async function MessagesAdminPage() {
       <MessagesManager
         messages={messages}
         filters={filters}
-        canEdit={user ? hasPermission(user.role, "edit_content") : false}
-        canDelete={user?.role === "admin"}
+        canEdit={userCan(user, "manage_messages")}
+        canDelete={userCan(user, "delete_messages")}
       />
     </div>
   )

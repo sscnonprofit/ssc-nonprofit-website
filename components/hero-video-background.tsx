@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { preconnect } from "react-dom"
 import { Volume2, VolumeX } from "lucide-react"
 
 /**
@@ -16,33 +17,63 @@ import { Volume2, VolumeX } from "lucide-react"
  * - Pauses when scrolled out of view. Skipped entirely for visitors who prefer
  *   reduced motion or have data saver on.
  */
-/** The video starts (and loops back to) 0:14, skipping the intro. */
-const START_SECONDS = 14
+/** The video starts (and loops back to) 0:13, skipping the intro. */
+const START_SECONDS = 13
 
-export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
-  const [enabled, setEnabled] = useState(false)
+export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string | null; fileUrl?: string | null }) {
+  // Rendered on the server so the player starts loading with the HTML; switched
+  // off on the client for reduced-motion / data-saver visitors.
+  const [enabled, setEnabled] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [muted, setMuted] = useState(true)
   const wrapRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
   const mutedRef = useRef(true)
 
-  const isVimeo = embedUrl.includes("player.vimeo.com")
+  // A video file hosted on the site has no player UI at all, so it is preferred
+  // over the YouTube/Vimeo embed (whose own overlays cannot be hidden from here).
+  const useFile = Boolean(fileUrl)
+  const isVimeo = Boolean(embedUrl?.includes("player.vimeo.com"))
+  if (!useFile && embedUrl) preconnect(isVimeo ? "https://player.vimeo.com" : "https://www.youtube-nocookie.com")
+
+  // Self-hosted file: start at START_SECONDS, reveal as soon as frames are playing.
+  useEffect(() => {
+    const v = videoRef.current
+    if (!useFile || !enabled || !v) return
+    v.muted = true
+    const seekToStart = () => {
+      if (v.currentTime < START_SECONDS && v.duration > START_SECONDS) v.currentTime = START_SECONDS
+    }
+    const onPlaying = () => setLoaded(true)
+    const onEnded = () => {
+      v.currentTime = START_SECONDS
+      void v.play()
+    }
+    v.addEventListener("loadedmetadata", seekToStart)
+    v.addEventListener("playing", onPlaying)
+    v.addEventListener("ended", onEnded)
+    if (v.readyState >= 1) seekToStart()
+    if (v.readyState >= 3 && !v.paused) setLoaded(true)
+    void v.play().catch(() => {})
+    return () => {
+      v.removeEventListener("loadedmetadata", seekToStart)
+      v.removeEventListener("playing", onPlaying)
+      v.removeEventListener("ended", onEnded)
+    }
+  }, [useFile, enabled])
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    if (reduce || saveData) return
-    // Defer past first paint so the poster image wins the LCP.
-    const id = window.setTimeout(() => setEnabled(true), 300)
-    return () => window.clearTimeout(id)
+    if (reduce || saveData) setEnabled(false)
   }, [])
 
   // YouTube flashes its own pause / skip overlay when playback starts, then
   // fades it after a few seconds. Keep the player invisible (the hero photo
   // shows instead) until it is playing and that overlay has gone.
   useEffect(() => {
-    if (!enabled || isVimeo) return
+    if (!enabled || isVimeo || useFile) return
     let revealTimer: number | undefined
     let lastSeek = 0
     const onMessage = (e: MessageEvent) => {
@@ -64,7 +95,7 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
         }
         if (data?.event === "onStateChange" || data?.event === "infoDelivery") {
           if (state === 1 && revealTimer === undefined) {
-            revealTimer = window.setTimeout(() => setLoaded(true), 4500)
+            revealTimer = window.setTimeout(() => setLoaded(true), 1200)
           }
         }
       } catch {
@@ -72,17 +103,39 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
       }
     }
     window.addEventListener("message", onMessage)
+    // The iframe may finish loading before React hydrates (it is server-rendered),
+    // missing its onLoad handshake, so keep greeting it until it answers.
+    let answered = false
+    const greet = window.setInterval(() => {
+      if (answered) return window.clearInterval(greet)
+      frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*")
+    }, 400)
+    const markAnswered = (e: MessageEvent) => {
+      if (e.source === frameRef.current?.contentWindow) answered = true
+    }
+    window.addEventListener("message", markAnswered)
     // Fallback if the player never reports its state.
-    const fallback = window.setTimeout(() => setLoaded(true), 12000)
+    const fallback = window.setTimeout(() => setLoaded(true), 6000)
     return () => {
       window.removeEventListener("message", onMessage)
+      window.removeEventListener("message", markAnswered)
+      window.clearInterval(greet)
       window.clearTimeout(revealTimer)
       window.clearTimeout(fallback)
     }
-  }, [enabled, isVimeo])
+  }, [enabled, isVimeo, useFile])
 
   const send = useCallback(
     (func: string, args: unknown[] = []) => {
+      const video = videoRef.current
+      if (useFile) {
+        if (!video) return
+        if (func === "unMute") video.muted = false
+        else if (func === "mute") video.muted = true
+        else if (func === "playVideo") void video.play().catch(() => {})
+        else if (func === "pauseVideo") video.pause()
+        return
+      }
       const win = frameRef.current?.contentWindow
       if (!win) return
       if (isVimeo) {
@@ -98,13 +151,16 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
       }
       win.postMessage(JSON.stringify({ event: "command", func, args }), "*")
     },
-    [isVimeo],
+    [isVimeo, useFile],
   )
 
   const setSound = useCallback(
     (on: boolean) => {
       mutedRef.current = !on
       setMuted(!on)
+      // Lets the hero fade its colour tint back so the video shows through.
+      const hero = wrapRef.current?.parentElement
+      if (hero) hero.dataset.videoActive = on ? "true" : "false"
       if (on) {
         send("unMute")
         send("setVolume", [100])
@@ -150,10 +206,11 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
 
   if (!enabled) return <div ref={wrapRef} className="hidden" aria-hidden="true" />
 
-  const origin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : ""
-  const src = isVimeo
+  const src = !embedUrl
+    ? ""
+    : isVimeo
     ? `${embedUrl}?background=1&autoplay=1&muted=1&loop=1#t=${START_SECONDS}s`
-    : `${embedUrl}?autoplay=1&mute=1&start=${START_SECONDS}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${origin}`
+    : `${embedUrl}?autoplay=1&mute=1&start=${START_SECONDS}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1`
 
   return (
     <>
@@ -161,12 +218,24 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
         ref={wrapRef}
         aria-hidden="true"
         style={{ containerType: "size" }}
-        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-[2500ms] ease-in-out ${
+        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-[2000ms] ease-in-out ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       >
-        {/* 16:9 frame scaled to always cover the hero. The extra 1.25x scale pushes YouTube's
-            top title bar and bottom control strip beyond the cropped edges. */}
+        {useFile ? (
+          <video
+            ref={videoRef}
+            src={fileUrl ?? undefined}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            tabIndex={-1}
+            className="pointer-events-none absolute inset-0 size-full object-cover"
+          />
+        ) : (
+        /* 16:9 frame scaled to always cover the hero. The extra 1.25x scale pushes YouTube's
+           top title bar and bottom control strip beyond the cropped edges. */
         <iframe
           ref={frameRef}
           src={src}
@@ -181,6 +250,7 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
           }}
           className="pointer-events-none absolute left-1/2 top-1/2 h-[max(100cqh,56.25cqw)] w-[max(100cqw,177.78cqh)] -translate-x-1/2 -translate-y-1/2 scale-125 border-0"
         />
+        )}
       </div>
 
       {loaded && (

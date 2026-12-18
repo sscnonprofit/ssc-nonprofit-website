@@ -37,11 +37,13 @@ export default async function HomePage() {
   // fall back to the bundled copy. Clearing the URL in the admin hides it.
   const video = home.video ?? homeFallback.video
   const videoEmbed = video?.url ? toEmbedUrl(video.url) : null
+  // Optional self-hosted file (e.g. /videos/hero.mp4): no player UI, instant start.
+  const videoFile = (video as { file?: string } | undefined)?.file?.trim() || null
 
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden bg-primary text-primary-foreground">
+      <section className="group/hero relative isolate overflow-hidden bg-primary text-primary-foreground">
         <Image
           src={home.hero.image}
           alt={home.hero.imageAlt}
@@ -50,9 +52,17 @@ export default async function HomePage() {
           sizes="100vw"
           className="-z-20 object-cover"
         />
-        {videoEmbed && <HeroVideoBackground embedUrl={videoEmbed} />}
+        {(videoFile || videoEmbed) && <HeroVideoBackground embedUrl={videoEmbed} fileUrl={videoFile} />}
+        {/* Brand tint. Fades back once the visitor interacts with the hero and the
+            video is playing (HeroVideoBackground sets data-video-active), so the
+            footage shows through. */}
         <div
-          className="absolute inset-0 -z-10 bg-gradient-to-br from-primary via-primary/93 to-primary/60"
+          className="absolute inset-0 -z-10 bg-gradient-to-br from-primary via-primary/93 to-primary/60 transition-opacity duration-[2000ms] ease-in-out group-data-[video-active=true]/hero:opacity-30"
+          aria-hidden="true"
+        />
+        {/* Soft left-hand scrim that stays on so the headline remains readable over bright footage. */}
+        <div
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/55 via-primary/20 to-transparent"
           aria-hidden="true"
         />
         {/* Signature glow, echoing the accent blur used on the closing CTA band. */}

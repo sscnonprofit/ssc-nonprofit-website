@@ -36,6 +36,36 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
     return () => window.clearTimeout(id)
   }, [])
 
+  // YouTube flashes its own pause / skip overlay when playback starts, then
+  // fades it after a few seconds. Keep the player invisible (the hero photo
+  // shows instead) until it is playing and that overlay has gone.
+  useEffect(() => {
+    if (!enabled || isVimeo) return
+    let revealTimer: number | undefined
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return
+      try {
+        const data = JSON.parse(e.data)
+        const state = data?.info?.playerState ?? data?.info
+        if (data?.event === "onStateChange" || data?.event === "infoDelivery") {
+          if (state === 1 && revealTimer === undefined) {
+            revealTimer = window.setTimeout(() => setLoaded(true), 4500)
+          }
+        }
+      } catch {
+        /* ignore non-JSON messages */
+      }
+    }
+    window.addEventListener("message", onMessage)
+    // Fallback if the player never reports its state.
+    const fallback = window.setTimeout(() => setLoaded(true), 12000)
+    return () => {
+      window.removeEventListener("message", onMessage)
+      window.clearTimeout(revealTimer)
+      window.clearTimeout(fallback)
+    }
+  }, [enabled, isVimeo])
+
   const send = useCallback(
     (func: string, args: unknown[] = []) => {
       const win = frameRef.current?.contentWindow
@@ -130,7 +160,7 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
           allow="autoplay; encrypted-media; picture-in-picture"
           referrerPolicy="strict-origin-when-cross-origin"
           onLoad={() => {
-            window.setTimeout(() => setLoaded(true), 1200)
+            if (isVimeo) window.setTimeout(() => setLoaded(true), 1200)
             // Handshake so YouTube accepts postMessage commands.
             frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*")
           }}

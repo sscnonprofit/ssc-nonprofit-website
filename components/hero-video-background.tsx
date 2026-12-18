@@ -16,6 +16,9 @@ import { Volume2, VolumeX } from "lucide-react"
  * - Pauses when scrolled out of view. Skipped entirely for visitors who prefer
  *   reduced motion or have data saver on.
  */
+/** The video starts (and loops back to) 0:14, skipping the intro. */
+const START_SECONDS = 14
+
 export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
   const [enabled, setEnabled] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -25,7 +28,6 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
   const mutedRef = useRef(true)
 
   const isVimeo = embedUrl.includes("player.vimeo.com")
-  const videoId = embedUrl.split("/").pop() ?? ""
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -42,11 +44,24 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
   useEffect(() => {
     if (!enabled || isVimeo) return
     let revealTimer: number | undefined
+    let lastSeek = 0
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return
       try {
         const data = JSON.parse(e.data)
         const state = data?.info?.playerState ?? data?.info
+        // Loop back to START_SECONDS (YouTube's own loop would restart at 0:00).
+        const { currentTime, duration } = data?.info ?? {}
+        const now = Date.now()
+        if (
+          (state === 0 || (typeof duration === "number" && duration > 0 && currentTime >= duration - 0.6)) &&
+          now - lastSeek > 2000
+        ) {
+          lastSeek = now
+          const win = frameRef.current?.contentWindow
+          win?.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [START_SECONDS, true] }), "*")
+          win?.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*")
+        }
         if (data?.event === "onStateChange" || data?.event === "infoDelivery") {
           if (state === 1 && revealTimer === undefined) {
             revealTimer = window.setTimeout(() => setLoaded(true), 4500)
@@ -137,8 +152,8 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
 
   const origin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : ""
   const src = isVimeo
-    ? `${embedUrl}?background=1&autoplay=1&muted=1&loop=1`
-    : `${embedUrl}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${origin}`
+    ? `${embedUrl}?background=1&autoplay=1&muted=1&loop=1#t=${START_SECONDS}s`
+    : `${embedUrl}?autoplay=1&mute=1&start=${START_SECONDS}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${origin}`
 
   return (
     <>
@@ -146,7 +161,7 @@ export function HeroVideoBackground({ embedUrl }: { embedUrl: string }) {
         ref={wrapRef}
         aria-hidden="true"
         style={{ containerType: "size" }}
-        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-1000 ${
+        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-[2500ms] ease-in-out ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       >

@@ -7,6 +7,7 @@ import homeFallback from "@/content/home.json"
 import siteFallback from "@/content/site.json"
 import { BrandRule } from "@/components/brand-rule"
 import { CtaBand } from "@/components/cta-band"
+import { HeroVideoBackground } from "@/components/hero-video-background"
 import { SectionHeading } from "@/components/section-heading"
 import { StatCounter } from "@/components/stat-counter"
 import { Testimonials } from "@/components/testimonials"
@@ -49,6 +50,7 @@ export default async function HomePage() {
           sizes="100vw"
           className="-z-20 object-cover"
         />
+        {videoEmbed && <HeroVideoBackground embedUrl={videoEmbed} />}
         <div
           className="absolute inset-0 -z-10 bg-gradient-to-br from-primary via-primary/93 to-primary/60"
           aria-hidden="true"
@@ -150,29 +152,6 @@ export default async function HomePage() {
           {home.pillarsSection.closing}
         </p>
       </section>
-
-      {/* Video */}
-      {videoEmbed && (
-        <section className="mx-auto max-w-7xl px-6 pb-20">
-          <SectionHeading eyebrow={video.eyebrow} title={video.title} intro={video.intro} align="center" />
-          <figure className="mx-auto mt-12 max-w-4xl">
-            <div className="ssc-card overflow-hidden p-0 shadow-2xl shadow-primary/10">
-              <iframe
-                src={videoEmbed}
-                title={video.title || "Sheboygan Senior Community video"}
-                className="block aspect-video w-full"
-                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
-            </div>
-            {video.caption && (
-              <figcaption className="mt-4 text-center text-sm text-muted-foreground">{video.caption}</figcaption>
-            )}
-          </figure>
-        </section>
-      )}
 
       {/* Services */}
       <section className="bg-secondary/60 py-20">

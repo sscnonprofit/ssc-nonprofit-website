@@ -44,14 +44,18 @@ export default async function HomePage() {
     <>
       {/* Hero */}
       <section className="group/hero relative isolate overflow-hidden bg-primary text-primary-foreground">
-        <Image
-          src={home.hero.image}
-          alt={home.hero.imageAlt}
-          fill
-          priority
-          sizes="100vw"
-          className="-z-20 object-cover"
-        />
+        {/* The video file is the header background; the still photo is only the
+            fallback when no video file is configured (e.g. YouTube-only). */}
+        {!videoFile && (
+          <Image
+            src={home.hero.image}
+            alt={home.hero.imageAlt}
+            fill
+            priority
+            sizes="100vw"
+            className="-z-20 object-cover"
+          />
+        )}
         {(videoFile || videoEmbed) && <HeroVideoBackground embedUrl={videoEmbed} fileUrl={videoFile} />}
         {/* Brand tint. Fades back once the visitor interacts with the hero and the
             video is playing (HeroVideoBackground sets data-video-active), so the

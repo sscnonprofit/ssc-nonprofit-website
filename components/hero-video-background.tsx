@@ -26,6 +26,8 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
   const [enabled, setEnabled] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [muted, setMuted] = useState(true)
+  // Reduced-motion visitors get the video's first frame, paused, instead of playback.
+  const [reduced, setReduced] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -46,6 +48,16 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
       if (v.currentTime < START_SECONDS && v.duration > START_SECONDS) v.currentTime = START_SECONDS
     }
     const onPlaying = () => setLoaded(true)
+    if (reduced) {
+      v.pause()
+      const showFrame = () => {
+        seekToStart()
+        setLoaded(true)
+      }
+      v.addEventListener("loadeddata", showFrame)
+      if (v.readyState >= 2) showFrame()
+      return () => v.removeEventListener("loadeddata", showFrame)
+    }
     const onEnded = () => {
       v.currentTime = START_SECONDS
       void v.play()
@@ -61,13 +73,17 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
       v.removeEventListener("playing", onPlaying)
       v.removeEventListener("ended", onEnded)
     }
-  }, [useFile, enabled])
+  }, [useFile, enabled, reduced])
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    if (reduce || saveData) setEnabled(false)
-  }, [])
+    if (saveData) setEnabled(false)
+    else if (reduce) {
+      if (useFile) setReduced(true)
+      else setEnabled(false)
+    }
+  }, [useFile])
 
   // YouTube flashes its own pause / skip overlay when playback starts, then
   // fades it after a few seconds. Keep the player invisible (the hero photo
@@ -174,7 +190,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
 
   // Any interaction with the hero turns the sound on (once).
   useEffect(() => {
-    if (!enabled || !loaded) return
+    if (!enabled || !loaded || reduced) return
     const hero = wrapRef.current?.parentElement
     if (!hero) return
     const turnOn = (e: Event) => {
@@ -189,11 +205,11 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
       hero.removeEventListener("pointerdown", turnOn)
       hero.removeEventListener("keydown", turnOn)
     }
-  }, [enabled, loaded, setSound])
+  }, [enabled, loaded, reduced, setSound])
 
   // Pause (and silence) when the hero scrolls out of view.
   useEffect(() => {
-    if (!enabled || !loaded) return
+    if (!enabled || !loaded || reduced) return
     const hero = wrapRef.current?.parentElement
     if (!hero) return
     const io = new IntersectionObserver(
@@ -202,7 +218,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
     )
     io.observe(hero)
     return () => io.disconnect()
-  }, [enabled, loaded, send])
+  }, [enabled, loaded, reduced, send])
 
   if (!enabled) return <div ref={wrapRef} className="hidden" aria-hidden="true" />
 
@@ -218,7 +234,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
         ref={wrapRef}
         aria-hidden="true"
         style={{ containerType: "size" }}
-        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-[2000ms] ease-in-out ${
+        className={`pointer-events-none absolute inset-0 -z-[15] overflow-hidden transition-opacity duration-[1500ms] ease-in-out ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       >
@@ -226,7 +242,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
           <video
             ref={videoRef}
             src={fileUrl ?? undefined}
-            autoPlay
+            autoPlay={!reduced}
             muted
             playsInline
             preload="auto"
@@ -253,7 +269,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
         )}
       </div>
 
-      {loaded && (
+      {loaded && !reduced && (
         <button
           type="button"
           data-hero-sound

@@ -403,25 +403,36 @@ export function EventsBrowser({
               className="h-12 w-full rounded-full border border-input bg-background pl-10 pr-4 text-base"
             />
           </label>
-          <div className="flex rounded-full border border-border p-1" role="group" aria-label="View">
-            <button
-              type="button"
-              onClick={() => setView("list")}
-              aria-pressed={view === "list"}
-              aria-label="List view"
-              className={cn("flex size-10 items-center justify-center rounded-full", view === "list" && "bg-primary text-primary-foreground")}
-            >
-              <ListIcon className="size-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("month")}
-              aria-pressed={view === "month"}
-              aria-label="Month view"
-              className={cn("flex size-10 items-center justify-center rounded-full", view === "month" && "bg-primary text-primary-foreground")}
-            >
-              <CalendarDaysIcon className="size-4" aria-hidden="true" />
-            </button>
+          <div
+            className="flex h-12 shrink-0 items-center gap-0.5 rounded-full border border-input bg-background p-[3px] shadow-[0_1px_2px_rgba(30,10,16,0.06)]"
+            role="group"
+            aria-label="View"
+          >
+            {(
+              [
+                { value: "list", label: "List view", Icon: ListIcon },
+                { value: "month", label: "Month view", Icon: CalendarDaysIcon },
+              ] as const
+            ).map(({ value, label, Icon }) => {
+              const on = view === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setView(value)}
+                  aria-pressed={on}
+                  aria-label={label}
+                  className={cn(
+                    "flex size-10 items-center justify-center rounded-full outline-offset-2 transition-[background-color,color,box-shadow,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-primary active:scale-95 motion-reduce:transition-none",
+                    on
+                      ? "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(30,10,16,0.25),0_4px_10px_-4px_color-mix(in_oklab,var(--primary)_55%,transparent)]"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-[18px]" aria-hidden="true" />
+                </button>
+              )
+            })}
           </div>
         </div>
         {calendars.length > 0 && (

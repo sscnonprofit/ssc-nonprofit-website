@@ -298,17 +298,15 @@ export function SiteHeader({
               type="button"
               onClick={() => setOpen((v) => !v)}
               className={cn(
-                "group/menu-btn relative flex size-11 shrink-0 self-center items-center justify-center overflow-hidden rounded-xl border bg-gradient-to-b from-background/90 to-background/70 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.4),inset_0_-2px_0_rgba(0,0,0,0.1),0_2px_4px_rgba(30,10,16,0.14),0_8px_16px_-10px_rgba(30,10,16,0.35)] outline-offset-2 transition-[border-color,color,box-shadow,transform] duration-200 hover:border-primary/30 hover:text-primary hover:-translate-y-px hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.48),inset_0_-2px_0_rgba(0,0,0,0.12),0_4px_8px_rgba(30,10,16,0.16),0_14px_26px_-12px_rgba(30,10,16,0.45)] active:translate-y-0 active:scale-95 active:shadow-[inset_0_2px_3px_rgba(0,0,0,0.18),0_1px_2px_rgba(30,10,16,0.16)] lg:hidden",
-                open ? "border-primary/30 text-primary" : "border-foreground/10",
+                "relative flex size-11 shrink-0 self-center items-center justify-center rounded-[0.875rem] border text-foreground outline-offset-2 transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-primary active:scale-95 motion-reduce:transition-none lg:hidden",
+                open
+                  ? "border-primary/25 bg-primary/10 text-primary shadow-none"
+                  : "border-foreground/10 bg-background/70 shadow-[0_1px_2px_rgba(30,10,16,0.08),0_6px_14px_-8px_rgba(30,10,16,0.22)] hover:border-primary/25 hover:bg-background/90 hover:text-primary active:bg-foreground/5",
               )}
               aria-expanded={open}
               aria-controls="mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
             >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-0 scale-90 rounded-xl bg-[radial-gradient(circle_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%)] opacity-0 transition-opacity duration-200 group-hover/menu-btn:opacity-100"
-              />
               <span className="relative size-5">
                 <Menu
                   aria-hidden="true"

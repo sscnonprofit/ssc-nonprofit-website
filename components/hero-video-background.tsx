@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { preconnect } from "react-dom"
-import { Volume2, VolumeX } from "lucide-react"
+import { Maximize2, Volume2, VolumeX } from "lucide-react"
+
+/** Safari (notably iPhone) only exposes fullscreen on the video element itself, under a prefixed name. */
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 
 /**
  * Looping video that plays behind the homepage hero. The static hero photo
@@ -188,6 +191,42 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
     [send],
   )
 
+  // Fullscreen (self-hosted file only). The background video has no controls, so
+  // they are switched on while it is fullscreen to give a way to pause / exit.
+  const enterFullscreen = useCallback(() => {
+    const v = videoRef.current as FullscreenVideo | null
+    if (!v) return
+    setSound(true)
+    if (typeof v.requestFullscreen === "function") void v.requestFullscreen().catch(() => {})
+    else v.webkitEnterFullscreen?.()
+  }, [setSound])
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!useFile || !v) return
+    const onChange = () => {
+      const active = document.fullscreenElement === v
+      v.controls = active
+      // Leaving fullscreen can leave the video paused (iOS); keep the background playing.
+      if (!active && !reduced) void v.play().catch(() => {})
+    }
+    const onWebkitEnd = () => {
+      v.controls = false
+      if (!reduced) void v.play().catch(() => {})
+    }
+    const onWebkitBegin = () => {
+      v.controls = true
+    }
+    document.addEventListener("fullscreenchange", onChange)
+    v.addEventListener("webkitbeginfullscreen", onWebkitBegin)
+    v.addEventListener("webkitendfullscreen", onWebkitEnd)
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange)
+      v.removeEventListener("webkitbeginfullscreen", onWebkitBegin)
+      v.removeEventListener("webkitendfullscreen", onWebkitEnd)
+    }
+  }, [useFile, reduced, enabled])
+
   // Any interaction with the hero turns the sound on (once).
   useEffect(() => {
     if (!enabled || !loaded || reduced) return
@@ -247,7 +286,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
             playsInline
             preload="auto"
             tabIndex={-1}
-            className="pointer-events-none absolute inset-0 size-full object-cover"
+            className="pointer-events-none absolute inset-0 size-full object-cover [&:-webkit-full-screen]:object-contain [&:fullscreen]:pointer-events-auto [&:fullscreen]:object-contain"
           />
         ) : (
         /* 16:9 frame scaled to always cover the hero. The extra 1.25x scale pushes YouTube's
@@ -270,16 +309,31 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
       </div>
 
       {loaded && !reduced && (
-        <button
-          type="button"
-          data-hero-sound
-          onClick={() => setSound(muted)}
-          aria-label={muted ? "Turn video sound on" : "Turn video sound off"}
-          aria-pressed={!muted}
-          className="absolute bottom-5 right-5 z-10 inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {muted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
-        </button>
+        // Mobile: pinned to the clear video window at the top of the hero, where the
+        // footage actually shows. Desktop: bottom-right corner.
+        <div className="absolute right-4 top-4 z-10 flex gap-2 sm:bottom-5 sm:right-5 sm:top-auto">
+          {useFile && (
+            <button
+              type="button"
+              data-hero-sound
+              onClick={enterFullscreen}
+              aria-label="Watch video full screen"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:hidden"
+            >
+              <Maximize2 className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            data-hero-sound
+            onClick={() => setSound(muted)}
+            aria-label={muted ? "Turn video sound on" : "Turn video sound off"}
+            aria-pressed={!muted}
+            className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {muted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
+          </button>
+        </div>
       )}
     </>
   )

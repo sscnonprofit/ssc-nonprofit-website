@@ -61,18 +61,21 @@ export default async function HomePage() {
             video is playing (HeroVideoBackground sets data-video-active), so the
             footage shows through. */}
         <div
-          className="absolute inset-0 -z-10 bg-gradient-to-br from-primary via-primary/93 to-primary/60 transition-opacity duration-[2000ms] ease-in-out group-data-[video-active=true]/hero:opacity-30"
+          className="absolute inset-0 -z-10 bg-gradient-to-b from-primary/0 via-primary/80 to-primary/95 transition-opacity duration-[2000ms] ease-in-out group-data-[video-active=true]/hero:opacity-60 sm:bg-gradient-to-br sm:from-primary sm:via-primary/93 sm:to-primary/60 sm:group-data-[video-active=true]/hero:opacity-30"
           aria-hidden="true"
         />
-        {/* Soft left-hand scrim that stays on so the headline remains readable over bright footage. */}
+        {/* Soft left-hand scrim that stays on so the headline remains readable over bright footage.
+            Desktop only: on mobile the text spans the full width, so the vertical tint above does this job. */}
         <div
-          className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/55 via-primary/20 to-transparent"
+          className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-primary/55 via-primary/20 to-transparent sm:block"
           aria-hidden="true"
         />
         {/* Signature glow, echoing the accent blur used on the closing CTA band. */}
 
 
-        <div className="mx-auto max-w-7xl px-6 pb-24 pt-12 sm:pb-32 sm:pt-24 lg:pt-28">
+        {/* On mobile the top of the hero is left clear so the video is actually visible;
+            the copy sits below it on the darker part of the tint. */}
+        <div className="mx-auto max-w-7xl px-6 pb-24 pt-[34svh] sm:pb-32 sm:pt-24 lg:pt-28">
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-4 py-1.5 backdrop-blur-sm">

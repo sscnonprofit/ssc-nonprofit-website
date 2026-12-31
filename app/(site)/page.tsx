@@ -109,14 +109,19 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            {heroMore && (
-              <details className="mt-5 max-w-xl">
-                <summary className="min-h-11 cursor-pointer py-2 font-display text-sm font-semibold text-primary-foreground underline underline-offset-4">
-                  More about our community
-                </summary>
-                <p className="mt-3 text-pretty leading-relaxed text-primary-foreground/85">{heroMore}</p>
-              </details>
-            )}
+            {/* On mobile the hero video's sound / fullscreen buttons are rendered into the
+                slot on the right of this row (see HeroVideoBackground). */}
+            <div className="mt-5 flex max-w-xl items-start justify-between gap-3">
+              {heroMore && (
+                <details className="min-w-0 flex-1">
+                  <summary className="min-h-11 cursor-pointer py-2 font-display text-sm font-semibold text-primary-foreground underline underline-offset-4">
+                    More about our community
+                  </summary>
+                  <p className="mt-3 text-pretty leading-relaxed text-primary-foreground/85">{heroMore}</p>
+                </details>
+              )}
+              <div id="hero-controls-slot" className="ml-auto shrink-0" />
+            </div>
 
             <ul className="mt-5 flex flex-wrap gap-3 text-sm">
               <li className="inline-flex items-center gap-2.5 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-2 backdrop-blur-sm">

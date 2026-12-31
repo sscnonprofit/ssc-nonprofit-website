@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { preconnect } from "react-dom"
+import { createPortal, preconnect } from "react-dom"
 import { Maximize2, Volume2, VolumeX } from "lucide-react"
 
 /** Safari (notably iPhone) only exposes fullscreen on the video element itself, under a prefixed name. */
@@ -22,6 +22,8 @@ type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
  */
 /** The video starts (and loops back to) 0:13, skipping the intro. */
 const START_SECONDS = 13
+/** On mobile, how long the sound / fullscreen buttons stay up after the last tap. */
+const CONTROLS_IDLE_MS = 4000
 
 export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string | null; fileUrl?: string | null }) {
   // Rendered on the server so the player starts loading with the HTML; switched
@@ -29,6 +31,11 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
   const [enabled, setEnabled] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [muted, setMuted] = useState(true)
+  const [controlsShown, setControlsShown] = useState(false)
+  // On mobile the buttons live in this slot in the hero copy (next to "More about
+  // our community"); the homepage renders it. Without it they pin to the top-right.
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setSlot(document.getElementById("hero-controls-slot")), [])
   // Reduced-motion visitors get the video's first frame, paused, instead of playback.
   const [reduced, setReduced] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -246,6 +253,27 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
     }
   }, [enabled, loaded, reduced, setSound])
 
+  // Mobile: the buttons stay out of sight until the visitor taps the hero, then
+  // fade away again after a few idle seconds. (Desktop always shows them.)
+  useEffect(() => {
+    if (!enabled || !loaded || reduced) return
+    const hero = wrapRef.current?.parentElement
+    if (!hero) return
+    let timer: number | undefined
+    const reveal = () => {
+      setControlsShown(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setControlsShown(false), CONTROLS_IDLE_MS)
+    }
+    hero.addEventListener("pointerdown", reveal)
+    hero.addEventListener("keydown", reveal)
+    return () => {
+      hero.removeEventListener("pointerdown", reveal)
+      hero.removeEventListener("keydown", reveal)
+      window.clearTimeout(timer)
+    }
+  }, [enabled, loaded, reduced])
+
   // Pause (and silence) when the hero scrolls out of view.
   useEffect(() => {
     if (!enabled || !loaded || reduced) return
@@ -266,6 +294,43 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
     : isVimeo
     ? `${embedUrl}?background=1&autoplay=1&muted=1&loop=1#t=${START_SECONDS}s`
     : `${embedUrl}?autoplay=1&mute=1&start=${START_SECONDS}&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1`
+
+  // Sound + fullscreen buttons. Mobile: in the flow next to "More about our community"
+  // (via the slot), hidden until the visitor taps the hero, though still reachable by
+  // keyboard focus. Desktop: always visible, pinned to the hero's bottom-right corner.
+  const controls = (
+    <div
+      className={`flex gap-2 transition-opacity duration-300 sm:pointer-events-auto sm:opacity-100 ${
+        slot ? "relative sm:absolute sm:bottom-5 sm:right-5 sm:z-10" : "absolute right-4 top-4 z-10 sm:bottom-5 sm:right-5 sm:top-auto"
+      } ${
+        controlsShown
+          ? "opacity-100"
+          : "pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100"
+      }`}
+    >
+      {useFile && (
+        <button
+          type="button"
+          data-hero-sound
+          onClick={enterFullscreen}
+          aria-label="Watch video full screen"
+          className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:hidden"
+        >
+          <Maximize2 className="size-5" aria-hidden="true" />
+        </button>
+      )}
+      <button
+        type="button"
+        data-hero-sound
+        onClick={() => setSound(muted)}
+        aria-label={muted ? "Turn video sound on" : "Turn video sound off"}
+        aria-pressed={!muted}
+        className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {muted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
+      </button>
+    </div>
+  )
 
   return (
     <>
@@ -308,33 +373,7 @@ export function HeroVideoBackground({ embedUrl, fileUrl }: { embedUrl?: string |
         )}
       </div>
 
-      {loaded && !reduced && (
-        // Mobile: pinned to the clear video window at the top of the hero, where the
-        // footage actually shows. Desktop: bottom-right corner.
-        <div className="absolute right-4 top-4 z-10 flex gap-2 sm:bottom-5 sm:right-5 sm:top-auto">
-          {useFile && (
-            <button
-              type="button"
-              data-hero-sound
-              onClick={enterFullscreen}
-              aria-label="Watch video full screen"
-              className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:hidden"
-            >
-              <Maximize2 className="size-5" aria-hidden="true" />
-            </button>
-          )}
-          <button
-            type="button"
-            data-hero-sound
-            onClick={() => setSound(muted)}
-            aria-label={muted ? "Turn video sound on" : "Turn video sound off"}
-            aria-pressed={!muted}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-primary-foreground/30 bg-primary/50 text-primary-foreground backdrop-blur-sm transition-colors hover:bg-primary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {muted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
-          </button>
-        </div>
-      )}
+      {loaded && !reduced && (slot ? createPortal(controls, slot) : controls)}
     </>
   )
 }

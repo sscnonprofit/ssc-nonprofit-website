@@ -209,6 +209,30 @@ export function subscriptionConfirmEmail(input: { calendarName: string; url: str
 
 export type DigestGroup = { dateLabel: string; items: { time: string; title: string; location: string; category: string }[] }
 
+function digestListHtml(groups: DigestGroup[], emptyMessage: string) {
+  if (!groups.length) return p(emptyMessage)
+  return groups
+    .map(
+      (group) =>
+        `<h2 style="margin:22px 0 6px;font-size:16px;color:${WINE};border-bottom:2px solid ${GOLD};padding-bottom:4px;">${esc(group.dateLabel)}</h2>` +
+        group.items
+          .map(
+            (item) =>
+              `<p style="margin:0 0 10px;"><strong>${esc(item.time)}</strong> &nbsp;${esc(item.title)}${
+                item.location ? `<br><span style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTED};">${esc(item.location)} &middot; ${esc(item.category)}</span>` : ""
+              }</p>`,
+          )
+          .join(""),
+    )
+    .join("")
+}
+
+function digestListText(groups: DigestGroup[]) {
+  return groups
+    .map((group) => `${group.dateLabel}\n${group.items.map((item) => `  ${item.time} ${item.title}${item.location ? ` (${item.location})` : ""}`).join("\n")}`)
+    .join("\n\n")
+}
+
 export function calendarDigestEmail(input: {
   calendarName: string
   periodLabel: string
@@ -217,25 +241,8 @@ export function calendarDigestEmail(input: {
   unsubscribeUrl: string
 }): Rendered {
   const total = input.groups.reduce((sum, group) => sum + group.items.length, 0)
-  const list = input.groups.length
-    ? input.groups
-        .map(
-          (group) =>
-            `<h2 style="margin:22px 0 6px;font-size:16px;color:${WINE};border-bottom:2px solid ${GOLD};padding-bottom:4px;">${esc(group.dateLabel)}</h2>` +
-            group.items
-              .map(
-                (item) =>
-                  `<p style="margin:0 0 10px;"><strong>${esc(item.time)}</strong> &nbsp;${esc(item.title)}${
-                    item.location ? `<br><span style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTED};">${esc(item.location)} &middot; ${esc(item.category)}</span>` : ""
-                  }</p>`,
-              )
-              .join(""),
-        )
-        .join("")
-    : p("There are no scheduled activities for this period yet. Check back soon.")
-  const textList = input.groups
-    .map((group) => `${group.dateLabel}\n${group.items.map((item) => `  ${item.time} ${item.title}${item.location ? ` (${item.location})` : ""}`).join("\n")}`)
-    .join("\n\n")
+  const list = digestListHtml(input.groups, "There are no scheduled activities for this period yet. Check back soon.")
+  const textList = digestListText(input.groups)
   return {
     subject: `${input.calendarName}: ${input.periodLabel}`,
     text: `${input.calendarName} — ${input.periodLabel}\n\n${textList || "No scheduled activities yet."}\n\nUnsubscribe: ${input.unsubscribeUrl}`,
@@ -244,6 +251,45 @@ export function calendarDigestEmail(input: {
       heading: input.periodLabel,
       body: p(`Here is what is coming up on the <strong>${esc(input.calendarName)}</strong> calendar. The attached file adds every activity to your phone or computer calendar.`) + list,
       cta: { label: "See the full calendar", url: `${siteUrl()}/calendars` },
+      footer: `<a href="${input.manageUrl}" style="color:${MUTED};">Manage preferences</a> &middot; <a href="${input.unsubscribeUrl}" style="color:${MUTED};">Unsubscribe</a>`,
+    }),
+  }
+}
+
+/**
+ * "A new calendar is out": sent by an admin from /admin/calendars when a month
+ * (new or imported) has been published, to everyone subscribed to that calendar.
+ */
+export function calendarReleaseEmail(input: {
+  calendarName: string
+  monthLabel: string
+  groups: DigestGroup[]
+  /** Optional personal note from the sender, plain text (paragraphs split on blank lines). */
+  note: string
+  calendarUrl: string
+  manageUrl: string
+  unsubscribeUrl: string
+  /** Prefixes the subject, e.g. "[TEST] ". */
+  subjectPrefix?: string
+}): Rendered {
+  const total = input.groups.reduce((sum, group) => sum + group.items.length, 0)
+  const paragraphs = input.note
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const noteHtml = paragraphs.map((part) => p(esc(part).replace(/\n/g, "<br>"))).join("")
+  const heading = `${input.monthLabel} is on the calendar`
+  return {
+    subject: `${input.subjectPrefix ?? ""}${input.calendarName}: ${input.monthLabel} activities are posted`,
+    text: `${input.calendarName} — ${heading}\n\n${paragraphs.length ? `${paragraphs.join("\n\n")}\n\n` : ""}${digestListText(input.groups) || "No scheduled activities yet."}\n\nSee it online: ${input.calendarUrl}\n\nUnsubscribe: ${input.unsubscribeUrl}`,
+    html: layout({
+      preheader: `${total} ${total === 1 ? "activity" : "activities"} on the ${input.calendarName} calendar for ${input.monthLabel}`,
+      heading,
+      body:
+        noteHtml +
+        p(`The <strong>${esc(input.calendarName)}</strong> calendar for ${esc(input.monthLabel)} is ready. The attached file adds every activity to your phone or computer calendar.`) +
+        digestListHtml(input.groups, "There are no scheduled activities for this month yet."),
+      cta: { label: "View the calendar", url: input.calendarUrl },
       footer: `<a href="${input.manageUrl}" style="color:${MUTED};">Manage preferences</a> &middot; <a href="${input.unsubscribeUrl}" style="color:${MUTED};">Unsubscribe</a>`,
     }),
   }

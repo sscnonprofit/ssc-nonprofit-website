@@ -40,6 +40,7 @@ import { CalendarView, EventDetails } from "./calendar-view";
 import { EventEditor, selectClass } from "./event-editor";
 import { CalendarSettings } from "./calendar-settings";
 import { CalendarGuide } from "./calendar-guide";
+import { EmailSubscribersDialog } from "./email-subscribers-dialog";
 import { ImportDialog } from "./import-dialog";
 import { NotesDialog } from "./notes-dialog";
 import {
@@ -71,9 +72,12 @@ export function CalendarWorkspace({
   admin = false,
   initialCalendarId,
   initialMonth,
+  canEmailSubscribers = false,
 }: {
   initial: Workspace | CalendarDocument;
   admin?: boolean;
+  /** Signed-in user may email subscribers (the "manage_subscribers" permission). */
+  canEmailSubscribers?: boolean;
   /** From ?calendar= in the URL. */
   initialCalendarId?: string;
   /** From ?month= in the URL. */
@@ -577,16 +581,25 @@ export function CalendarWorkspace({
                   <Button
                     className="min-h-11"
                     disabled={pending || !monthCount}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        window.confirm(
+                        !window.confirm(
                           `Publish ${calendar!.name} for ${monthLabel(month)} to residents?`,
                         )
                       )
-                        run({
-                          action: "month",
-                          ...base,
-                          data: { publish: true },
+                        return;
+                      const publishedCalendar = calendar!;
+                      const ok = await run({
+                        action: "month",
+                        ...base,
+                        data: { publish: true },
+                      });
+                      // Right after publishing is when people want to tell subscribers.
+                      if (ok && canEmailSubscribers && publishedCalendar.visibility === "public")
+                        toast(`${publishedCalendar.name} for ${monthLabel(month)} is live`, {
+                          description: "Email it to the people subscribed to this calendar?",
+                          duration: 12000,
+                          action: { label: "Email subscribers", onClick: () => setPanel("email") },
                         });
                     }}
                   >
@@ -624,6 +637,18 @@ export function CalendarWorkspace({
                     History & undo
                   </Button>
                 </>
+              )}
+              {canEmailSubscribers && calendar!.visibility === "public" && (
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={pending || state?.status !== "published"}
+                  title={state?.status === "published" ? undefined : "Publish this month first"}
+                  onClick={() => setPanel("email")}
+                >
+                  <Mail data-icon="inline-start" />
+                  Email subscribers
+                </Button>
               )}
               <Button
                 variant="ghost"
@@ -766,6 +791,14 @@ export function CalendarWorkspace({
             }
             return ok;
           }}
+        />
+      )}
+      {panel === "email" && calendar && canEmailSubscribers && (
+        <EmailSubscribersDialog
+          calendarId={calendar.id}
+          calendarName={calendar.name}
+          month={month}
+          onClose={() => setPanel("")}
         />
       )}
       {panel === "note" && calendar && (

@@ -127,7 +127,7 @@ export async function previewRelease(calendarId: string, month: string): Promise
   }
 }
 
-/** One real-looking copy to the admin's own address, marked [TEST]. */
+/** One real-looking copy to the given address, marked [TEST]. */
 export async function sendReleaseTest(input: { calendarId: string; month: string; note: string; to: string }) {
   const release = await loadRelease(input.calendarId, input.month)
   const built = buildFor(release, null, input.note, "[TEST] ")

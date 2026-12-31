@@ -28,6 +28,11 @@ export function siteUrl() {
   return "http://localhost:3000"
 }
 
+/** Where the "Send me a test" copy of a calendar email goes. EMAIL_TEST_RECIPIENT overrides it. */
+export function testRecipient() {
+  return process.env.EMAIL_TEST_RECIPIENT || "ssc.nonprofitdev@gmail.com"
+}
+
 export function isEmailConfigured() {
   return Boolean(process.env.RESEND_API_KEY)
 }

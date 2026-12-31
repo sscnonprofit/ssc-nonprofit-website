@@ -237,7 +237,7 @@ export function EmailSubscribersDialog({
             <DialogFooter className="gap-2 sm:justify-between">
               <Button variant="outline" className="min-h-11" disabled={!!busy || !configured} onClick={sendTest}>
                 {busy === "test" ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mail data-icon="inline-start" />}
-                Send me a test
+                Send a test email
               </Button>
               {confirming ? (
                 <div className="flex gap-2">

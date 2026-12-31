@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 
 import { requirePermission } from "@/lib/cms/auth-helpers"
 import { cleanNote, previewRelease, sendRelease, sendReleaseTest, type ReleasePreview, type ReleaseResult } from "@/lib/email/calendar-send"
-import { isEmailConfigured } from "@/lib/email/config"
+import { isEmailConfigured, testRecipient } from "@/lib/email/config"
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -26,13 +26,14 @@ export async function previewCalendarEmailAction(calendarId: string, month: stri
   }
 }
 
-/** Sends one [TEST] copy to the signed-in admin's own address. */
+/** Sends one [TEST] copy to the shared test inbox (see testRecipient). */
 export async function sendCalendarEmailTestAction(calendarId: string, month: string, note: string): Promise<Result<{ to: string }>> {
   try {
-    const user = await requirePermission("manage_subscribers")
+    await requirePermission("manage_subscribers")
     assertConfigured()
-    await sendReleaseTest({ calendarId: String(calendarId), month: String(month), note: cleanNote(note), to: user.email })
-    return { ok: true, to: user.email }
+    const to = testRecipient()
+    await sendReleaseTest({ calendarId: String(calendarId), month: String(month), note: cleanNote(note), to })
+    return { ok: true, to }
   } catch (error) {
     return fail(error, "Couldn't send the test email.")
   }
